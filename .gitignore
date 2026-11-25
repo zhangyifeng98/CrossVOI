@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Local data and feature caches
+data/
+feature_models/
+*.npz
+*.h5
+*.pkl
+*.pt
+*.pth
+*.ckpt
+
+# Generated splits and similarity caches
+splits/
+.cache/
+
+# Generated example artefacts
+runs_toy/
+tb_toy/
+examples/**/*.npz
+examples/**/*.csv
+
+# Scratch output used in the tool docstrings
+tmp/
+
+# Training and analysis artefacts
+runs/
+runs_*/
+models/
+reports/
+logs/
+tensorboard_logs/
+extracted_attention*/
+attention_weights/
+baseline_compare/
+nohup.out
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# --- Exceptions: keep the tiny toy example so a fresh clone runs immediately ---
+# These must come after the rules above to win.
+!examples/toy/toy_dataset.csv
+!examples/toy/toy_features.npz
+!examples/toy/toy_features.npz.json

@@ -1,0 +1,21 @@
+# Core scientific stack
+numpy>=1.23
+pandas>=1.5
+scipy>=1.9
+scikit-learn>=1.2
+h5py>=3.8
+
+# Deep learning (install the build matching your CUDA version)
+torch>=2.0
+
+# Pretrained encoders (ProtT5 / ESM-2 / ProtBERT / ChemBERTa-2)
+transformers>=4.30
+huggingface_hub>=0.16
+sentencepiece>=0.1.99
+
+# Ligand chemistry
+rdkit>=2022.9
+
+# Plotting and reports
+matplotlib>=3.6
+seaborn>=0.12

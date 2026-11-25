@@ -1,0 +1,1 @@
+{'source': 'synthetic toy data, not biological', 'seed': 0, 'protein_model': 'pseudo-embedding (one-hot20 + 12-d code)', 'ligand_model': 'pseudo-embedding (32-d char code)', 'protein_dim': 32, 'ligand_dim': 32, 'n_rows': 600, 'n_unique_proteins': 24, 'n_unique_ligands': 16, 'pos_rate': 0.35333333333333333}
