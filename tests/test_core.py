@@ -178,6 +178,65 @@ def test_artifacts_roundtrip(tmp_path=None):
         assert payload == {"x": [1, 2], "y": 1.5}
 
 
+def test_library_and_tool_imports():
+    """Structural checks: library imports without cwd/tools, tools expose main."""
+    import subprocess
+
+    env = dict(os.environ)
+    env["CUDA_VISIBLE_DEVICES"] = ""
+    env["MPLBACKEND"] = "Agg"
+    project = str(PROJECT_ROOT)
+    tests_dir = str(PROJECT_ROOT / "tests")
+
+    lib_code = (
+        "import importlib, pathlib\n"
+        f"root = pathlib.Path({project!r}) / 'crossvoi'\n"
+        "bad, mods = [], []\n"
+        "for p in sorted(root.rglob('*.py')):\n"
+        "    mod = '.'.join(p.relative_to(root.parent).with_suffix('').parts)\n"
+        "    if p.name == '__init__.py':\n"
+        "        mod = mod.rsplit('.', 1)[0]\n"
+        "    mods.append(mod)\n"
+        "for m in mods:\n"
+        "    try:\n"
+        "        importlib.import_module(m)\n"
+        "    except Exception as exc:\n"
+        "        bad.append((m, type(exc).__name__, str(exc)))\n"
+        "assert not bad, bad\n"
+        "print(len(mods))\n"
+    )
+    res = subprocess.run(
+        [sys.executable, "-c", lib_code], cwd=tests_dir,
+        env={**env, "PYTHONPATH": project}, capture_output=True, text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert int(res.stdout.strip()) >= 50
+
+    tool_code = (
+        "import importlib, pathlib\n"
+        f"tools = pathlib.Path({project!r}) / 'tools'\n"
+        "bad = []\n"
+        "names = [p.stem for p in sorted(tools.glob('*.py')) "
+        "if not p.name.startswith('_')]\n"
+        "for n in names:\n"
+        "    try:\n"
+        "        m = importlib.import_module(n)\n"
+        "        if not callable(getattr(m, 'main', None)):\n"
+        "            bad.append((n, 'missing main'))\n"
+        "    except Exception as exc:\n"
+        "        bad.append((n, type(exc).__name__, str(exc)))\n"
+        "assert not bad, bad\n"
+        "print(len(names))\n"
+    )
+    tool_path = project + os.pathsep + str(PROJECT_ROOT / "tools")
+    res = subprocess.run(
+        [sys.executable, "-c", tool_code], cwd=tests_dir,
+        env={**env, "PYTHONPATH": tool_path}, capture_output=True, text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert int(res.stdout.strip()) >= 30
+
+
 if __name__ == "__main__":
     for name, fn in sorted(list(globals().items())):
         if name.startswith("test_") and callable(fn):

@@ -81,7 +81,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-_ROOT = Path(__file__).resolve().parent.parent
+_ROOT = Path(__file__).resolve().parents[2]
 for _p in (str(_ROOT), str(_ROOT / "tools")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
