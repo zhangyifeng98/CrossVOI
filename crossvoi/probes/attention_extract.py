@@ -32,6 +32,7 @@ from attention_extraction import (  # noqa: E402
 )
 from models import ProteinLigandInteractionModel  # noqa: E402
 from crossvoi.core.data import usable_ligands  # noqa: E402,F401
+from crossvoi.core.model import build_shards, discover_runs  # noqa: E402,F401
 from crossvoi.core.progress import ProgressBar, fmt_duration  # noqa: E402,F401
 from crossvoi.core.schema import build_manifest, write_manifest  # noqa: E402
 
@@ -255,42 +256,6 @@ def ensure_key(cache: Dict[str, object], key: str) -> np.ndarray:
 # ---------------------------------------------------------------------------
 # Shard planning
 # ---------------------------------------------------------------------------
-def discover_runs(runs_root: str, split: str, pattern: Optional[str]) -> List[Tuple[int, Path]]:
-    glob = pattern or f"{split}_cv_seed*"
-    runs: List[Tuple[int, Path]] = []
-    for directory in sorted(Path(runs_root).glob(glob)):
-        if not directory.is_dir():
-            continue
-        match = re.search(r"seed(\d+)", directory.name)
-        if match is None:
-            log(f"[warn] skipping {directory.name}: no 'seedN' in the name")
-            continue
-        if not (directory / "folds.json").exists():
-            log(f"[warn] skipping {directory.name}: no folds.json")
-            continue
-        runs.append((int(match.group(1)), directory))
-    runs.sort(key=lambda item: item[0])
-    return runs
-
-
-def build_shards(runs: Sequence[Tuple[int, Path]]) -> Dict[str, Dict[str, object]]:
-    shards: Dict[str, Dict[str, object]] = {}
-    for seed, run_dir in runs:
-        with open(run_dir / "folds.json", "r", encoding="utf-8") as handle:
-            folds = json.load(handle)
-        fold_names = sorted(folds.keys(), key=lambda name: int(name.split("_")[-1]))
-        for name in fold_names:
-            fold = int(name.split("_")[-1])
-            shard = f"seed{seed}_fold{fold}"
-            shards[shard] = {
-                "seed": seed,
-                "fold": fold,
-                "run_dir": run_dir,
-                "val_rows": np.asarray(folds[name]["val"], dtype=np.int64),
-            }
-    return shards
-
-
 def output_dir_for(args) -> Path:
     if args.attention_kind in SELF_KINDS:
         return Path(args.out_dir) / args.attention_kind
