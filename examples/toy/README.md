@@ -1,5 +1,7 @@
 # Toy example
 
+**English** | [简体中文](README.zh-CN.md)
+
 A self-contained, CPU-only smoke test of the whole pipeline: train → extract
 attention → aggregate profiles → reproducibility metrics → CV report. No model
 downloads, no GPU, runs in about a minute.

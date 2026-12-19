@@ -13,7 +13,8 @@ Sub-packages
     High-level measurement routines; each consumes a ``ModelAdapter`` (or
     extracted shards) and returns plain Python / numpy / DataFrame results.
 ``report``
-    Markdown table helpers and export utilities shared by probe CLIs.
+    CV reports with bootstrap CIs, independent-test scoring, split statistics,
+    figures, tables and export helpers shared by probe CLIs.
 
 The package is intentionally *not* installed with pip: put the ``project/``
 directory on ``sys.path`` (the existing ``_paths.bootstrap()`` helper does

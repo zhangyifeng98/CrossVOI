@@ -1,5 +1,7 @@
 # Attention extraction: definitions and conventions
 
+**English** | [简体中文](attention_extraction_plan.zh-CN.md)
+
 This note records the mathematical conventions used by
 `attention_extraction.py` and `tools/extract_multi_attention.py`. It is a
 reference for the framework, not a record of any particular experiment.

@@ -1,5 +1,7 @@
 # Examples
 
+**English** | [简体中文](README.zh-CN.md)
+
 | Directory | What it shows | Requirements |
 |---|---|---|
 | [`toy/`](toy/README.md) | Complete CPU-only smoke test on synthetic data: train sequence-CV models, extract attention, aggregate profiles, compute reproducibility metrics and rebuild the CV report | CPU only, no downloads |

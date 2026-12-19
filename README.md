@@ -1,5 +1,7 @@
 # CrossVOI
 
+**English** | [简体中文](README.zh-CN.md)
+
 **A reproducible dry-lab framework for interpreting two-modality VOI prediction
 models, with a protein–ligand cross-attention predictor as the reference model.**
 
@@ -22,6 +24,8 @@ directory of checkpoints) and the standard feature cache, and are written agains
 the shared `crossvoi` library so they can be adapted to other two-modality tasks.
 The framework is usable today; generalisation gaps are tracked in
 [`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md) and summarised in §7.9.
+The module map, import rules and data flow are described in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
@@ -58,7 +62,8 @@ The framework is usable today; generalisation gaps are tracked in
 | Evaluation | Cross-validation report with bootstrap CIs, paired ΔAUC, split audits | `tools/cv_report.py`, `tools/paired_auc_bootstrap.py`, `tools/split_stats.py` |
 | Visualisation / export | Attention heatmaps, PDB B-factor painting | `tools/attention_analyzer.py`, `tools/apply_attention_to_pdb.py` |
 
-A detailed per-script index is maintained in [`tools/README.md`](tools/README.md).
+A detailed per-script index is maintained in [`tools/README.md`](tools/README.md)
+(Chinese: [`tools/README.zh-CN.md`](tools/README.zh-CN.md)).
 
 ---
 
@@ -90,6 +95,9 @@ project/
 ├── docs/                         # design notes and conventions
 └── examples/                     # runnable examples (see examples/README.md)
 ```
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the module map, import
+rules and data flow.
 
 **Data is not part of the repository.** Raw datasets, feature caches, pretrained
 weights, generated splits, checkpoints, attention dumps, run directories and

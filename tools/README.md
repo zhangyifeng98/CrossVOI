@@ -1,5 +1,7 @@
 # `tools/` — analysis and diagnostics index
 
+**English** | [简体中文](README.zh-CN.md)
+
 This directory contains the model-agnostic analysis layer that sits on top of a
 trained CrossVOI checkpoint (or a directory of checkpoints). Nothing here is
 imported by `train.py`; the tools are run manually.

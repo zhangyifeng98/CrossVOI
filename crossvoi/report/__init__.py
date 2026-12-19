@@ -1,2 +1,2 @@
 # -*- coding: utf-8 -*-
-"""Reporting helpers: tables, export and (later) figures / lint."""
+"""Reporting helpers: CV report, independent test, split stats, tables, figures and export."""
