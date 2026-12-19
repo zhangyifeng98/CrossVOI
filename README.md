@@ -1,25 +1,27 @@
 # CrossVOI
 
-**An olfactory-receptor / volatile-organic-compound (OR–VOC) response prediction
-framework with a first-class interpretability toolkit.**
+**A reproducible dry-lab framework for interpreting two-modality VOI prediction
+models, with a protein–ligand cross-attention predictor as the reference model.**
 
-CrossVOI is built around two equally important halves:
+The primary product is the **interpretability framework** — a reusable library
+(`crossvoi/`) plus thin command-line tools (`tools/`) for asking *what a model
+learned, where the information lives, and how much capacity it needs*. It covers
+attention extraction, profile aggregation and reproducibility, region-level
+statistics, representation/capacity measurements, information flow, behavioural
+probes, occlusion attribution and uncertainty-aware evaluation.
 
-1. **Prediction** — a protein–ligand cross-attention classifier that predicts
-   whether an OR–VOC pair is responsive. Protein sequences and ligand SMILES are
-   encoded by pretrained models, fused by parallel self- and cross-attention
-   branches, and classified from the pooled representation.
-2. **Interpretability** — a model-agnostic analysis layer for asking *what the
-   model learned, where the information lives, and how much capacity it needs*.
-   It covers attention extraction, profile aggregation and reproducibility,
-   region-level statistics, representation/capacity measurements, information
-   flow, behavioural probes, occlusion attribution and uncertainty-aware
-   evaluation.
+The predictor is the **observed object**, kept as a working reference
+implementation: a protein–ligand cross-attention classifier that predicts
+whether an olfactory-receptor / volatile-organic-compound (OR–VOC) pair is
+responsive. Protein sequences and ligand SMILES are encoded by pretrained
+models, fused by parallel self- and cross-attention branches, and classified
+from the pooled representation.
 
-The two halves are independent: the interpretability tools operate on a trained
-checkpoint (or a directory of checkpoints) and on the standard feature cache, and
-can be adapted to other two-modality prediction tasks. Interpretability support
-is under active development; this document describes what is implemented today.
+The two layers are independent: probes operate on a trained checkpoint (or a
+directory of checkpoints) and the standard feature cache, and are written against
+the shared `crossvoi` library so they can be adapted to other two-modality tasks.
+The framework is usable today; generalisation gaps are tracked in
+[`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md) and summarised in §7.9.
 
 ---
 
@@ -64,7 +66,14 @@ A detailed per-script index is maintained in [`tools/README.md`](tools/README.md
 
 ```
 project/
-├── models.py                     # cross-attention classifier
+├── crossvoi/                     # importable framework library
+│   ├── core/                     # data, model adapter, artifacts, schema, splits
+│   ├── probes/                   # attention / representation / information / behaviour probes
+│   ├── metrics/                  # rank, information, stats, bootstrap, nulls, scales
+│   └── report/                   # CV report, figures, independent-test report
+├── tools/                        # thin CLI wrappers (compatible command lines)
+├── tests/                        # CPU-only unit and structural tests
+├── models.py                     # reference cross-attention classifier
 ├── train.py                      # training / cross-validation
 ├── data2feature.py               # feature cache builder
 ├── utils.py                      # protein & ligand feature extractors
@@ -79,8 +88,7 @@ project/
 ├── extract_cross_attention.py    # single-checkpoint cross-attention CLI
 ├── extract_protein_features.py   # export cached protein features to CSV
 ├── docs/                         # design notes and conventions
-├── examples/                     # runnable examples (see examples/README.md)
-└── tools/                        # analysis, evaluation and diagnostics
+└── examples/                     # runnable examples (see examples/README.md)
 ```
 
 **Data is not part of the repository.** Raw datasets, feature caches, pretrained
@@ -150,29 +158,20 @@ per fold for cross-validation.
 
 ## 5. Quick start
 
-### 5.0 Smoke test on synthetic data (no downloads, CPU)
+### 5.0 Full pipeline smoke test on synthetic data (no downloads, CPU)
 
-Before touching real data, check that the environment works:
+The quickest way to see extraction → metrics → report end to end is the toy
+demo, which trains two tiny sequence-CV models on committed synthetic data and
+runs the whole analysis chain in about a minute:
 
 ```bash
-python examples/toy/make_toy_data.py
-
-python train.py \
-  --dataset_path       examples/toy/toy_dataset.csv \
-  --feature_cache_path examples/toy/toy_features.npz \
-  --split_strategy random \
-  --test_size 0.25 \
-  --epochs 4 \
-  --hidden_dim 64 \
-  --fc_hidden_dims 64 \
-  --run_name toy_demo \
-  --output_dir runs_toy \
-  --tensorboard_dir tb_toy
+python examples/toy/run_demo.py
 ```
 
-This builds a 600-row synthetic dataset with a deterministic pseudo-embedding
-feature cache and trains for a few epochs in under a minute. It exercises the
-same code path as the real pipeline, including attention extraction. See
+It runs `train.py` (3-fold sequence CV, 2 seeds), `tools/extract_multi_attention.py`,
+`tools/aggregate_attention.py`, `tools/attention_reproducibility.py` and
+`tools/cv_report.py`, writing reports under `runs_toy_demo/`. No model
+downloads, no GPU. Step-by-step commands for the same pipeline are in
 [`examples/toy/README.md`](examples/toy/README.md).
 
 ### 5.1 Extract and cache features
@@ -482,17 +481,22 @@ the corrected value.
 
 ### 7.9 Current limitations and roadmap
 
-The framework is usable today for the capabilities listed above. The following
-generalisation work is planned and tracked in [`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md):
+The framework is usable today for the capabilities listed above: shared
+statistics and probe implementations live under `crossvoi/`, the `tools/` scripts
+are thin compatible CLIs, outputs follow versioned schemas, and CPU tests cover
+the core, metrics and import structure (`tests/`).
 
-- a model-adapter interface, so probes do not depend on the concrete
-  `models.py` state-dict keys;
-- an arbitrary reference axis instead of a hard-coded one;
+The following generalisation work remains and is tracked in
+[`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md):
+
+- a full model-adapter interface, so no probe still imports the concrete
+  `models.py` / `utils.py` classes;
+- an arbitrary reference axis instead of a configurable default;
 - a run registry / manifest instead of directory-name globs;
-- a single null-model library shared by all probes;
+- every probe using the shared null-model and bootstrap implementations;
 - a unified report template and machine-checkable report lints;
 - modality-A/B abstraction for tasks other than protein × ligand;
-- broader automated tests beyond the feature-extraction smoke test.
+- deeper end-to-end regression tests on top of the CPU toy demo.
 
 Until these land, scripts that touch a reference axis or a project-specific
 directory keep those choices as explicit CLI arguments.

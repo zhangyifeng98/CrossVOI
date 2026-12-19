@@ -1,14 +1,40 @@
 # Toy example
 
-A self-contained, CPU-only smoke test of the whole pipeline: build a feature
-cache → train → extract cross-attention. No model downloads, no GPU, runs in
-under a minute.
+A self-contained, CPU-only smoke test of the whole pipeline: train → extract
+attention → aggregate profiles → reproducibility metrics → CV report. No model
+downloads, no GPU, runs in about a minute.
 
 The data is **synthetic**, not biological. See `make_toy_data.py` for exactly how
 it is generated; the point is to exercise the code path, not to demonstrate
 accuracy.
 
-## Run it
+## Full pipeline (recommended)
+
+One command runs the complete dry-lab flow on CPU:
+
+```bash
+# from the project/ directory
+python examples/toy/run_demo.py
+```
+
+It performs five steps and writes everything under `runs_toy_demo/`
+(override with `--out-dir`):
+
+| Step | Command | Key outputs |
+|---|---|---|
+| 1. Train sequence-CV models (2 seeds × 3 folds) | `train.py` | `runs/sequence_cv_seed*/` |
+| 2. Extract ligand→protein cross-attention | `tools/extract_multi_attention.py` | `attn/ligand_cross_positive/*.npz` |
+| 3. Aggregate per-protein profiles | `tools/aggregate_attention.py` | `aggregated_attention/report.md`, `protein_summary.csv` |
+| 4. Reproducibility diagnostics | `tools/attention_reproducibility.py` | `reproducibility/reproducibility.md` |
+| 5. Prediction metrics + report | `tools/cv_report.py` | `cv_report/cv_report.md`, `per_split_summary.csv` |
+
+The synthetic task is small and noisy, so the absolute numbers are not
+meaningful; the point is that every stage runs end to end and writes the same
+artefacts as the real pipeline.
+
+## Step-by-step (single checkpoint)
+
+The individual commands can also be run by hand:
 
 ```bash
 # from the project/ directory
@@ -46,6 +72,7 @@ far from suspicious.
 
 | File | Description |
 |---|---|
+| `run_demo.py` | runs the full extract → metrics → report pipeline on CPU |
 | `make_toy_data.py` | generates everything below; deterministic given `--seed` |
 | `toy_dataset.csv` | `OR`, `Sequence`, `SMILES`, `Responsive`, `idx` (600 rows) |
 | `toy_features.npz` | feature cache in the exact `data2feature.py` schema |

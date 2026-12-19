@@ -1,6 +1,6 @@
 # Refactor plan — CrossVOI as an interpretability dry-lab framework
 
-> 状态：计划稿（2026-12-16），未开始施工。
+> 状态：P0–P4 已完成（2026-12-19）；本文件保留为设计与决策记录。
 > 本文档前半部分是给维护者看的精炼总结，后半部分是施工时的细节参考。
 > 论文专用的 `paper_revision/` 路径只存在于开发工作区，不属于本开源仓库。
 
@@ -143,7 +143,7 @@ flowchart LR
 > 迁移时在 `paper_revision/code/tools/` 放一个简短 README，记录每个脚本对应的
 > 论文结论/图号，避免以后找不到。
 
-### 3.2 留在 `project/` 作为框架核心（36 个）
+### 3.2 留在 `project/` 作为框架核心（35 个）
 
 | 子类 | 脚本 |
 |---|---|
@@ -217,11 +217,11 @@ project/
 
 | 阶段 | 内容 | 验收标准 |
 |---|---|---|
-| **P0 分类落地** ✅ 2026-12-19 | 按 §3.1 迁出 27 个论文脚本到 `paper_revision/code/tools/`；更新 `project/README.md`、`project/tools/README.md` 中的索引与节选；不删文件 | `project/` 内不再有论文专用脚本（剩 36 个）；`paper_revision/code/tools/` 有 27 个 + README；编译通过 |
+| **P0 分类落地** ✅ 2026-12-19 | 按 §3.1 迁出 27 个论文脚本到 `paper_revision/code/tools/`；更新 `project/README.md`、`project/tools/README.md` 中的索引与节选；不删文件 | `project/` 内不再有论文专用脚本（剩 35 个）；`paper_revision/code/tools/` 有 27 个 + README；编译通过 |
 | **P1 公共库抽取** ✅ 2026-12-19 | 建立 `crossvoi/core`、`crossvoi/metrics`：checkpoint/config 解析（复用 `hf_checkpoint` 风格）、`ModelAdapter`、attention hook、掩码/池化、bootstrap、零模型、输出工具 | 3–4 个代表工具（`effective_rank`、`layerwise_information`、`aggregate_attention`、`attention_reproducibility`）改为「库函数 + 薄 CLI」，结果与旧脚本数值一致；已用 toy golden 基线逐文件核对（`effective_rank` 的 `mean_pairwise_cosine` 采样列为随机量，其余逐字节一致） |
 | **P2 输出规范与测试** ✅ 2026-12-19 | 新增 `crossvoi/core/schema.py`：5 个核心输出的版本化 schema（`summary`/`config` 必填键、记录字段、必需表列、口径 `conventions`）+ `build_manifest`/`write_manifest` 统一写 `run_meta.json` + `validate_summary`/`validate_tables`；P1 已迁移探针（`attention_profile`、`rank_summary`、`layerwise_trajectory`）与一般探针（reproducibility）已接入，`pathway_recovery`/`occlusion_profile` 的 schema 已定义、待 P3 迁移时接入；新增 `tests/test_schema.py` | 三个已迁移核心探针输出通过 schema 校验；toy golden 数值逐项一致（`rank` 的 `mean_pairwise_cosine` 随机采样列除外）；`tests/test_core.py` 与 `tests/test_schema.py` 全部通过 |
-| **P3 其余探针迁移**（进行中） | §3.2 其余工具逐个迁移到库；`_instr_common.py` 退役；合并入口保留兼容壳 | 原有常用 CLI 命令仍可用 |
-| **P4 定位重写** | README 主叙事改为「VOI 参考模型 + 可解释性干实验框架」；`examples/toy` 增加「提取 → 指标 → 报告」完整演示 | 新读者按 README 能在 CPU 上跑通 toy 全流程 |
+| **P3 其余探针迁移** ✅ 2026-12-19 | §3.2 其余工具逐个迁移到库；`_instr_common.py` 退役；合并入口保留兼容壳 | 原有常用 CLI 命令仍可用 |
+| **P4 定位重写** ✅ 2026-12-19 | README 主叙事改为「VOI 参考模型 + 可解释性干实验框架」；`examples/toy` 增加「提取 → 指标 → 报告」完整演示 | 新读者按 README 能在 CPU 上跑通 toy 全流程（`python examples/toy/run_demo.py`） |
 
 依赖关系：P0 独立可先做；P1 是核心；P3 依赖 P1 + P2；P4 最后做。
 
@@ -243,7 +243,20 @@ project/
 - `crossvoi/probes/factorial.py` + `tools/factorial_interaction.py`：蛋白表示 × 注意力 2×2 因子分解探针迁入库；`cells.csv`/`interaction.json` 与 toy golden 逐字节一致，stdout 一致；新增可选 `--runs_root`（默认仍为项目根）与 `run_meta.json`（`schema=factorial_interaction`）。
 - `tools/_instr_common.py` 已退役（无剩余 import；旧文件可从 git 历史恢复）。
 
-待迁移：§3.2 其余工具（注意力提取/可靠性、区域与行为探针、评估/报告/导出等）。
+已全部迁移：§3.2 的 35 个工具均为薄 CLI，核心实现位于 `crossvoi/`；
+`crossvoi/probes/attention_extract.py` 复用 `crossvoi.core.model` 的 `discover_runs`/`build_shards`。
+
+### P4 进度（2026-12-19）
+
+- `README.md` 主叙事改为「可解释性干实验框架（`crossvoi` 库 + 薄 CLI），VOI 预测器作为参考模型」，
+  快速开始给出 toy 全流程命令。
+- 新增 `examples/toy/run_demo.py`：CPU 上依次执行训练（2 seeds × 3-fold sequence CV）→
+  `extract_multi_attention` → `aggregate_attention` → `attention_reproducibility` → `cv_report`，
+  约 40 秒，输出报告写入 `runs_toy_demo/`；`examples/toy/README.md` 与 `examples/README.md` 同步更新。
+- 修复单 seed 边界：`aggregate_attention` 空 `seed_agreement.csv` 缺列导致 schema 校验失败、
+  `attention_reproducibility` 单 seed 报告对 `None` 格式化崩溃；新增对应测试与 demo `--help` 测试。
+- 新增结构测试：`crossvoi` 与 `tools` 在仅 `PYTHONPATH=project`/`project:project/tools` 下
+  全部可导入；库入口路径参数改为显式必填（CLI 默认值保持兼容）。
 
 ### 5.1 稳妥施工原则（每个阶段都适用）
 

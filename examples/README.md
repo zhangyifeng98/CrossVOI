@@ -2,8 +2,14 @@
 
 | Directory | What it shows | Requirements |
 |---|---|---|
-| [`toy/`](toy/README.md) | End-to-end smoke test on synthetic data: build a feature cache, train, extract cross-attention | CPU only, no downloads |
+| [`toy/`](toy/README.md) | Complete CPU-only smoke test on synthetic data: train sequence-CV models, extract attention, aggregate profiles, compute reproducibility metrics and rebuild the CV report | CPU only, no downloads |
 
-More examples (real feature cache, multi-checkpoint extraction, regional
-statistics on a toy profile) will be added as the interpretability framework
-grows.
+The toy demo is the fastest way to see the whole workflow (extraction →
+metrics → report) on a fresh clone:
+
+```bash
+python examples/toy/run_demo.py
+```
+
+More examples on real feature caches will be added as the interpretability
+framework grows.
