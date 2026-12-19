@@ -17,8 +17,7 @@ Sub-packages
     figures, tables and export helpers shared by probe CLIs.
 
 The package is intentionally *not* installed with pip: put the ``project/``
-directory on ``sys.path`` (the existing ``_paths.bootstrap()`` helper does
-this) and ``import crossvoi``.
+directory on ``sys.path`` and ``import crossvoi``.
 """
 
 __version__ = "0.1.0"

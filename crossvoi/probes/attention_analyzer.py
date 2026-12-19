@@ -245,12 +245,11 @@ class AttentionAnalyzer:
             if not isinstance(or_features, np.ndarray):
                 or_features = np.array(or_features)
             
-            # 为每个OR计算掩码（完全照搬predict.py中的逻辑）
+            # 为每个OR计算掩码（沿用旧版推理脚本的逻辑）
             for i, or_name in enumerate(or_names):
                 if i < len(or_features):
                     or_feature = or_features[i]
                     # 创建OR掩码：判断每个特征向量是否全为0
-                    # 与predict.py中的掩码生成逻辑保持完全一致
                     mask = np.array([not np.all(vec == 0) for vec in or_feature])
                     
                     # 存储掩码

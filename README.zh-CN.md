@@ -30,9 +30,8 @@
 | 特征预计算（蛋白 + 配体，缓存） | `data2feature.py` |
 | 内置划分的单次训练/测试 | `train.py` |
 | 交叉验证（内置或外部折） | `train.py --cross_validation` |
-| 多 seed / 多 GPU 批量执行 | `run_batch_tasks.py`、`run_cv_seeds.sh`、`batch_train.sh` |
+| 多 seed / 多 GPU 批量执行 | `run_batch_tasks.py` |
 | 验证折上的决策阈值搜索 | `search_threshold.py` |
-| 旧版单 checkpoint 推理 | `predict.py` |
 | 从 HuggingFace Hub 加载已发布 checkpoint | `tools/hf_checkpoint.py`、`attention_extraction.py` 中的 `hf://` 规格 |
 | 发布本地 checkpoint 到 HuggingFace Hub | `tools/publish_checkpoints.py` |
 
@@ -74,12 +73,8 @@ project/
 ├── train.py                      # 训练 / 交叉验证
 ├── data2feature.py               # 特征缓存构建
 ├── utils.py                      # 蛋白与配体特征提取器
-├── predict.py                    # 旧版单 checkpoint 推理
 ├── search_threshold.py           # 决策阈值搜索
 ├── run_batch_tasks.py            # 多 GPU 网格启动器
-├── batch_train.sh
-├── run_cv_seeds.sh
-├── _paths.py                     # 路径常量与导入引导
 ├── attention_extraction.py       # 共享注意力抽取核心
 ├── extract_self_attention.py     # 单 checkpoint 自注意力 CLI
 ├── extract_cross_attention.py    # 单 checkpoint 交叉注意力 CLI

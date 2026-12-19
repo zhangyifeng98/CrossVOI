@@ -19,8 +19,7 @@
 | 示例与测试 | `examples/`、`tests/` | CPU 玩具全流程（`examples/toy/`）与自包含检查（`tests/`）。 |
 
 下层不导入上层。`crossvoi/` 全部是普通 Python 代码，不通过 pip 安装，只需把
-`project/` 加入 `sys.path`（`_paths.bootstrap()` 已提供该功能）即可
-`import crossvoi`。
+`project/` 加入 `sys.path` 即可 `import crossvoi`。
 
 ---
 
@@ -45,12 +44,8 @@ project/
 ├── extract_self_attention.py     # 单 checkpoint 自注意力 CLI
 ├── extract_cross_attention.py    # 单 checkpoint 交叉注意力 CLI
 ├── extract_protein_features.py   # 导出缓存的蛋白特征为 CSV
-├── predict.py                    # 旧版单 checkpoint 推理
 ├── search_threshold.py           # 决策阈值搜索
 ├── run_batch_tasks.py            # 多 GPU 网格启动
-├── batch_train.sh                # 批量训练启动
-├── run_cv_seeds.sh               # 多种子 CV 启动
-├── _paths.py                     # 路径常量与 sys.path 引导
 ├── .github/workflows/ci.yml      # CPU CI
 ├── requirements.txt
 └── LICENSE

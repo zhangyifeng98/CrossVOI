@@ -47,12 +47,8 @@ project/
 ├── extract_self_attention.py     # single-checkpoint self-attention CLI
 ├── extract_cross_attention.py    # single-checkpoint cross-attention CLI
 ├── extract_protein_features.py   # export cached protein features to CSV
-├── predict.py                    # legacy single-checkpoint inference
 ├── search_threshold.py           # decision-threshold search
 ├── run_batch_tasks.py            # multi-GPU grid launcher
-├── batch_train.sh                # batch launcher
-├── run_cv_seeds.sh               # multi-seed CV launcher
-├── _paths.py                     # path constants and sys.path bootstrap
 ├── .github/workflows/ci.yml      # CPU CI
 ├── requirements.txt
 └── LICENSE

@@ -38,9 +38,8 @@ The module map, import rules and data flow are described in
 | Feature precomputation (protein + ligand, cached) | `data2feature.py` |
 | Single train/test run with built-in splits | `train.py` |
 | Cross-validation (built-in or external folds) | `train.py --cross_validation` |
-| Multi-seed / multi-GPU batch execution | `run_batch_tasks.py`, `run_cv_seeds.sh`, `batch_train.sh` |
+| Multi-seed / multi-GPU batch execution | `run_batch_tasks.py` |
 | Decision-threshold search on a validation fold | `search_threshold.py` |
-| Legacy single-checkpoint inference | `predict.py` |
 | Load released checkpoints from HuggingFace Hub | `tools/hf_checkpoint.py`, `hf://` specs in `attention_extraction.py` |
 | Publish local checkpoints to HuggingFace Hub | `tools/publish_checkpoints.py` |
 
@@ -82,12 +81,8 @@ project/
 ├── train.py                      # training / cross-validation
 ├── data2feature.py               # feature cache builder
 ├── utils.py                      # protein & ligand feature extractors
-├── predict.py                    # legacy single-checkpoint inference
 ├── search_threshold.py           # decision-threshold search
 ├── run_batch_tasks.py            # multi-GPU grid launcher
-├── batch_train.sh
-├── run_cv_seeds.sh
-├── _paths.py                     # path constants + import bootstrap
 ├── attention_extraction.py       # shared attention-extraction core
 ├── extract_self_attention.py     # single-checkpoint self-attention CLI
 ├── extract_cross_attention.py    # single-checkpoint cross-attention CLI
