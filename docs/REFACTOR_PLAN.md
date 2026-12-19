@@ -239,6 +239,7 @@ project/
 - `crossvoi/probes/ligand_swap.py` + `tools/ligand_swap_probe.py`：配体置换探针（`crossvoi/core/progress.py` 上提 `ProgressBar`，`usable_ligands` 并入 `crossvoi/core/data.py`；`shards/*.npz`、`metrics.json` 与 golden 一致，`REPORT.md` 除时间戳外一致，`--analyze_only` 复核；新增 `run_meta.json`）。
 - `crossvoi/probes/paired_auc.py` + `tools/paired_auc_bootstrap.py`：配对 AUC bootstrap（CSV 与 golden 逐字节一致，stdout 除输出路径外一致；在同目录新增 `<out>_run_meta.json`）。
 - `crossvoi/core/splits.py` + `tools/folds_json_to_idx_csv.py`：`folds.json` → `idx,dataset` CSV 转换（输出目录与 stdout 与 golden 一致，`--overwrite` 保护不变；新增 `run_meta.json`）。
+- `crossvoi/probes/region_segmentation.py` + `tools/region_segmentation.py`：无监督分段探针迁入库；`load_attention`/`load_attention_layers` 上提到 `crossvoi/core/attention_io.py` 并由 `tools/regional_statistics.py` 重导出（`--selftest` 保持通过）。`summary.json`/`tables.md`/`segmentations.csv`/`REPORT.md` 与 toy golden 逐字节一致（路径归一化后），`--report_only` 行为不变；新增 `run_meta.json`（`schema=region_segmentation`）。
 - `tools/_instr_common.py` 已退役（无剩余 import；旧文件可从 git 历史恢复）。
 
 待迁移：§3.2 其余工具（注意力提取/可靠性、区域与行为探针、评估/报告/导出等）。
