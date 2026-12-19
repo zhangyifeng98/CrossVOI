@@ -238,6 +238,7 @@ project/
 - `crossvoi/probes/convergence.py` + `tools/cross_metric_convergence.py`：注意力 ↔ 遮挡跨指标收敛（`summary.json` / `tables.md` / `REPORT.md` / `convergence_curve.png` 与 golden 一致，`--report_only` 与 `--dump_pairs` 分支均核对；新增 `run_meta.json`）。
 - `crossvoi/probes/ligand_swap.py` + `tools/ligand_swap_probe.py`：配体置换探针（`crossvoi/core/progress.py` 上提 `ProgressBar`，`usable_ligands` 并入 `crossvoi/core/data.py`；`shards/*.npz`、`metrics.json` 与 golden 一致，`REPORT.md` 除时间戳外一致，`--analyze_only` 复核；新增 `run_meta.json`）。
 - `crossvoi/probes/paired_auc.py` + `tools/paired_auc_bootstrap.py`：配对 AUC bootstrap（CSV 与 golden 逐字节一致，stdout 除输出路径外一致；在同目录新增 `<out>_run_meta.json`）。
+- `crossvoi/core/splits.py` + `tools/folds_json_to_idx_csv.py`：`folds.json` → `idx,dataset` CSV 转换（输出目录与 stdout 与 golden 一致，`--overwrite` 保护不变；新增 `run_meta.json`）。
 - `tools/_instr_common.py` 已退役（无剩余 import；旧文件可从 git 历史恢复）。
 
 待迁移：§3.2 其余工具（注意力提取/可靠性、区域与行为探针、评估/报告/导出等）。
