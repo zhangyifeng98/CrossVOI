@@ -79,12 +79,12 @@ def boot_auc(pred, y, boot, nrow):
 
 
 def run(
-    runs_root: str = "runs_poolfix",
+    runs_root: str,
+    out: str,
     n_boot: int = N_BOOT_DEFAULT,
     seed: int = 42,
     pairs: Optional[str] = None,
     configs: Optional[str] = None,
-    out: str = "reports/_paired_bootstrap_all.csv",
     command: Optional[str] = None,
 ) -> pd.DataFrame:
     """Run the paired AUC bootstrap and write the CSV table."""

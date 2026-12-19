@@ -96,8 +96,8 @@ def jaccard(a: np.ndarray, b: np.ndarray) -> float:
 # ---------------------------------------------------------------------------
 # Probe entry point
 # ---------------------------------------------------------------------------
-def run(profiles: str = DEFAULT_PROFILES,
-        out_dir: str = DEFAULT_OUT_DIR,
+def run(profiles: str,
+        out_dir: str,
         n_null_draws: int = N_NULL_DRAWS,
         seed: int = 0,
         command: Optional[str] = None) -> dict:

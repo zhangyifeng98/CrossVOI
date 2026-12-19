@@ -587,11 +587,11 @@ def write_report(path: Path, results: Dict[str, dict], windows: Sequence[int],
 # Probe entry point
 # ---------------------------------------------------------------------------
 def run(
-    occlusion_npz: str = DEFAULT_OCC,
-    sample_index: str = DEFAULT_SAMPLE_INDEX,
-    attn_root: str = DEFAULT_ATTN_ROOT,
-    feature_cache: str = DEFAULT_FEATURE_CACHE,
-    out_dir: str = DEFAULT_OUT_DIR,
+    occlusion_npz: str,
+    sample_index: str,
+    attn_root: str,
+    feature_cache: str,
+    out_dir: str,
     kinds: Optional[Sequence[str]] = None,
     windows: Optional[Sequence[int]] = None,
     block_mode: str = "floor",

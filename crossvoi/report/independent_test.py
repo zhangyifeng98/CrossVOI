@@ -82,9 +82,9 @@ def run(
     features: str,
     csv_path: str,
     run_dir: str,
+    out_dir: str,
     reference_csv: Optional[str] = None,
     threshold: Optional[float] = None,
-    out_dir: str = DEFAULT_OUT_DIR,
     gpu: int = 0,
     command: Optional[str] = None,
 ):

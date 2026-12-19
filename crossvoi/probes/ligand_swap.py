@@ -679,10 +679,10 @@ def write_report(path: Path, payload, args) -> None:
 # Probe entry point
 # ---------------------------------------------------------------------------
 def run(
-    runs_root: str = DEFAULT_RUNS_ROOT,
-    feature_cache: str = DEFAULT_FEATURE_CACHE,
-    dataset_path: str = DEFAULT_DATASET,
-    out_dir: str = DEFAULT_OUT_DIR,
+    runs_root: str,
+    feature_cache: str,
+    dataset_path: str,
+    out_dir: str,
     specs: Optional[Sequence[str]] = None,
     seeds: str = "1,2,3,4,5",
     limit: int = 0,

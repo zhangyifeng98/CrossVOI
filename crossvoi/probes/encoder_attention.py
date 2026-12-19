@@ -89,8 +89,8 @@ def residue_profiles(attentions, attention_mask, n_residues: int) -> np.ndarray:
 
 
 def run(
-    dataset: str = DEFAULT_DATASET,
-    out_dir: str = DEFAULT_OUT_DIR,
+    dataset: str,
+    out_dir: str,
     out_name: str = "prott5_attention.npz",
     max_proteins: int = 0,
     layer_start: int = 0,

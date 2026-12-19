@@ -234,10 +234,9 @@ def run_shard(shard: dict, args, cache, device, labels: np.ndarray) -> List[dict
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
-def run(runs_root: str = DEFAULT_RUNS_ROOT, split: str = DEFAULT_SPLIT,
-        run_pattern: str = None, feature_cache: str = DEFAULT_FEATURE_CACHE,
-        dataset_path: str = DEFAULT_DATASET,
-        out_dir: str = "reports/layerwise_information",
+def run(runs_root: str, feature_cache: str, dataset_path: str, out_dir: str,
+        split: str = DEFAULT_SPLIT,
+        run_pattern: str = None,
         seeds: str = "1,2,3,4,5", n_rows: int = 1536, batch_size: int = 128,
         probe_folds: int = 5, alpha: float = 10.0, binned_null_reps: int = 20,
         split_mode: str = "row", gpu: int = 0, device: str = "auto",

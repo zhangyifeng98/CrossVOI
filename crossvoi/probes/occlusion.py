@@ -312,11 +312,11 @@ def occlude_ligand(model, prot: torch.Tensor, lig: torch.Tensor,
 # ---------------------------------------------------------------------------
 # Probe entry point
 # ---------------------------------------------------------------------------
-def run(runs_root: str = DEFAULT_RUNS_ROOT,
+def run(runs_root: str,
+        dataset_path: str,
+        feature_cache_path: str,
+        out_dir: str,
         split: str = DEFAULT_SPLIT,
-        dataset_path: str = DEFAULT_DATASET,
-        feature_cache_path: str = DEFAULT_FEATURE_CACHE,
-        out_dir: str = DEFAULT_OUT_DIR,
         seeds: Optional[Sequence[int]] = None,
         n_pos: int = 500,
         n_neg: int = 500,

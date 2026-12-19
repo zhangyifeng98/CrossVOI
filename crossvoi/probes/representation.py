@@ -43,10 +43,10 @@ def _log(msg: str) -> None:
 
 
 def run(
-    runs_root: str = "runs_poolfix",
+    runs_root: str,
+    feature_cache_path: str,
+    out_dir: str,
     split: str = "sequence",
-    feature_cache_path: str = "data/Origin_data_features.npz",
-    out_dir: str = "reports/effective_rank",
     n_rows: int = 2048,
     batch_size: int = 128,
     gpu: int = 0,

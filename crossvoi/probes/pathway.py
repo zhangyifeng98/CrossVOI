@@ -478,12 +478,12 @@ def write_report(path: Path, summary: pd.DataFrame, resid: pd.DataFrame,
 # Entry point
 # ---------------------------------------------------------------------------
 def run(
-    runs_root: str = DEFAULT_RUNS_ROOT,
+    runs_root: str,
+    feature_cache: str,
+    dataset_path: str,
+    out_dir: str,
     split: str = DEFAULT_SPLIT,
     run_pattern: Optional[str] = None,
-    feature_cache: str = DEFAULT_FEATURE_CACHE,
-    dataset_path: str = DEFAULT_DATASET,
-    out_dir: str = "reports/pathway_patching",
     seeds: str = "1,2,3,4,5",
     n_rows: int = 1024,
     batch_size: int = 64,

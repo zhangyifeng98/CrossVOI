@@ -722,9 +722,9 @@ def write_report(path: Path, result: dict, args) -> None:
 
 
 def run(
-    attn_root: str = DEFAULT_ATTN_ROOT,
+    attn_root: str,
+    out_dir: str,
     kind: str = DEFAULT_KIND,
-    out_dir: str = DEFAULT_OUT_DIR,
     windows: Optional[Sequence[int]] = None,
     ks: Optional[Sequence[int]] = None,
     max_blocks: int = 80,

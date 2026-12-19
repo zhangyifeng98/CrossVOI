@@ -77,6 +77,7 @@ def label_structure(path: Path, label_col: str, protein_col: Optional[str],
 # Entry point
 # ---------------------------------------------------------------------------
 def run(
+    out: str,
     preds: Sequence[str] = (),
     names: Sequence[str] = (),
     aucs: Optional[str] = None,
@@ -85,7 +86,6 @@ def run(
     protein_col: Optional[str] = None,
     ligand_col: Optional[str] = None,
     pos_rate: Optional[float] = None,
-    out: str = "reports/info_theory",
     command: Optional[str] = None,
 ) -> dict:
     """Write the AUROC→bits conversion output directory."""
