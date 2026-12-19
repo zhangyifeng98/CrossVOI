@@ -17,7 +17,7 @@ source tree by the tools themselves.
 |---|---|
 | Python | use the project environment (`python` / `python3` from the environment in which the model was trained) |
 | Device | attention/probe tools need a GPU; statistics and report tools run on CPU |
-| Checkpoints | a run directory containing `fold_<k>.pt`, or a checkpoint file |
+| Checkpoints | a run directory containing `fold_<k>.pt`, a checkpoint file, or an `hf://<owner>/<repo>[/<run_name>]` spec (resolved by `hf_checkpoint.py`) |
 | Architecture config | read from the run's `metrics.json`; override with `--arch` only when it is missing |
 | True sequence length | always mask-derived; never use the padded tensor length |
 | Attention reductions | state the layer / head / key-axis reduction explicitly in any report |
@@ -232,3 +232,32 @@ python tools/regional_statistics.py --prefix extracted_attention
 loading, sharding, hooks and metric forwarding for the information-flow tools;
 it re-exports the shared metric implementations rather than defining a second
 copy.
+
+---
+
+## 9. Checkpoint distribution (HuggingFace)
+
+| Script | Purpose | Device |
+|---|---|---|
+| `hf_checkpoint.py` | resolve/fetch a run directory from a Hub model repo; library helpers (`parse_hf_spec`, `fetch_run`, `select_checkpoint`) + CLI | CPU |
+| `publish_checkpoints.py` | validate local run directories, generate `config.json`/model card, upload to a Hub model repo | CPU |
+
+Published repository layout:
+
+```
+runs/<run_name>/
+  config.json     # normalized arch / model_hparams / encoders / threshold / split
+  metrics.json    # original training metrics (or a minimal synthesised one)
+  fold_<k>.pt     # state_dict checkpoints
+```
+
+`--model` in `attention_extraction.py` (and therefore
+`extract_self_attention.py` / `extract_cross_attention.py`) accepts
+`hf://<owner>/<repo>[/<run_name>]`. Downloaded files are cached under
+`models/hf/<owner>__<repo>/` (override with `--cache-root` or
+`CROSSVOI_HF_CACHE`); `--local-files-only` skips the network.
+
+To publish, dry-run first (`--dry-run --staging-dir tmp/hf_staging`) to
+validate the weights and inspect the model card, then rerun without
+`--dry-run` and with a Hub token (`hf auth login` or `HF_TOKEN`). Metric tables
+are omitted from the generated card unless `--include-metrics` is given.

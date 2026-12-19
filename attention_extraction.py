@@ -27,6 +27,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -126,15 +127,19 @@ def add_common_arguments(parser: argparse.ArgumentParser, default_attention_type
         type=str,
         default=None,
         help=(
-            "Checkpoint to load. Either a .pt file or a run directory. "
-            "When a run directory is given, the first fold_*.pt (sorted) is used."
+            "Checkpoint to load. A .pt file, a local run directory, or a HuggingFace "
+            "spec 'hf://<owner>/<repo>[/<run_name>]' (downloaded and cached under "
+            "models/hf/). For a run directory the first fold_*.pt (sorted) is used."
         ),
     )
     parser.add_argument(
         "--run_dir",
         type=str,
         default=None,
-        help="Run directory (e.g. runs/random_cv_seed1_20261016_203920). Alias of --model for directories.",
+        help=(
+            "Run directory (e.g. runs/random_cv_seed1_20261016_203920). Alias of "
+            "--model for directories; for an 'hf://' --model it may hold the run name."
+        ),
     )
     parser.add_argument(
         "--fold",
@@ -220,11 +225,33 @@ def add_common_arguments(parser: argparse.ArgumentParser, default_attention_type
 # ---------------------------------------------------------------------------
 # Checkpoint / config resolution
 # ---------------------------------------------------------------------------
+def _resolve_hf_checkpoint(model_arg: str, run_dir: Optional[str], fold: Optional[int]) -> Tuple[Path, Optional[Path]]:
+    """Fetch an ``hf://`` checkpoint through ``tools/hf_checkpoint.py``."""
+    tools_dir = str(Path(__file__).resolve().parent / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import hf_checkpoint  # lazy: only needed for HuggingFace-backed runs
+
+    return hf_checkpoint.resolve_checkpoint(
+        model_arg,
+        run_dir=(run_dir if not hf_checkpoint.is_hf_spec(run_dir or "") else None),
+        fold=fold,
+    )
+
+
 def resolve_checkpoint(model_arg: Optional[str], run_dir: Optional[str], fold: Optional[int]) -> Tuple[Path, Optional[Path]]:
     """Resolve the checkpoint path and the associated run directory.
 
+    ``model_arg`` may be a local checkpoint file, a local run directory, or a
+    HuggingFace spec ``hf://<owner>/<repo>[/<run_name>]``. In the latter case the
+    run directory is downloaded into the local HF cache first.
+
     Returns ``(checkpoint_path, run_dir_or_None)``.
     """
+    for value in (model_arg, run_dir):
+        if value and str(value).startswith("hf://"):
+            return _resolve_hf_checkpoint(str(value), run_dir, fold)
+
     candidate = model_arg or run_dir
     if not candidate:
         raise ValueError("Please provide --model (a .pt file or a run directory) or --run_dir.")

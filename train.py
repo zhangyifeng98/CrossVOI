@@ -101,6 +101,8 @@ DEFAULT_CONFIG = {
     "seed": 42,
     "shuffle_labels": -1,
     "gpu": 0,
+    "nested_selection": False,
+    "inner_split_dir": None,
 }
 
 
@@ -619,6 +621,122 @@ def train_one_fold(model, train_loader, val_loader, device, epochs: int, lr: flo
     return best_state, best_f1
 
 
+def _make_model(protein_dim: int, ligand_dim: int, config):
+    return ProteinLigandInteractionModel(
+        protein_embed_dim=protein_dim,
+        ligand_embed_dim=ligand_dim,
+        hidden_dim=config.hidden_dim,
+        protein_self_attn_layers=config.protein_self_attn_layers,
+        ligand_self_attn_layers=config.ligand_self_attn_layers,
+        cross_attn_layers=config.cross_attn_layers,
+        num_heads=config.num_heads,
+        fc_hidden_dims=config.fc_hidden_dims,
+        dropout_rate=config.dropout_rate,
+        max_protein_len=config.max_protein_len,
+        max_ligand_len=config.max_ligand_len,
+    )
+
+
+def _load_inner_indices(inner_split_dir: str, fold_id: int, train_idx: np.ndarray, val_idx: np.ndarray, orig_idx: np.ndarray):
+    """读取由 make_inner_splits.py 生成的 fold_{k}_inner.json，并校验与外层折一致。"""
+    path = Path(inner_split_dir) / f"fold_{fold_id}_inner.json"
+    if not path.exists():
+        raise FileNotFoundError(f"Inner split file not found: {path}")
+    payload = json.loads(path.read_text())
+    lookup = {int(v): i for i, v in enumerate(orig_idx.tolist())}
+
+    def _to_pos(ids):
+        try:
+            return np.array([lookup[int(i)] for i in ids], dtype=int)
+        except KeyError as exc:
+            raise ValueError(f"Inner split {path} references idx {exc} not present in dataset")
+
+    inner_train = _to_pos(payload["inner_train"])
+    inner_val = _to_pos(payload["inner_val"])
+    tr_set, va_set = set(train_idx.tolist()), set(val_idx.tolist())
+    it_set, iv_set = set(inner_train.tolist()), set(inner_val.tolist())
+    if not it_set.isdisjoint(iv_set):
+        raise ValueError(f"{path}: inner train and inner val overlap")
+    if not it_set.isdisjoint(va_set) or not iv_set.isdisjoint(va_set):
+        raise ValueError(f"{path}: outer validation rows leaked into inner split")
+    if (it_set | iv_set) != tr_set:
+        raise ValueError(f"{path}: inner split does not partition the outer training rows")
+    return inner_train, inner_val
+
+
+def _train_and_select_inner(model, train_loader, inner_val_loader, device, epochs: int, lr: float, pos_weight: float = 1.0, loss_type: str = "bce", loss_gamma: float = 2.0, loss_alpha: float = 0.25, writer: SummaryWriter = None, fold_id: int = 0, progress_prefix: str = ""):
+    """内层训练：固定训练 epochs 轮，每轮在 inner val 上评估 F1@0.5，取最高轮（平局取最早）。"""
+    optimizer = optim.Adam(model.parameters(), lr=lr)
+    pos_weight = float(pos_weight) if pos_weight is not None else 1.0
+    best_epoch = 1
+    best_f1 = -1.0
+    curve = []
+    for epoch in range(1, epochs + 1):
+        model.train()
+        epoch_loss = 0.0
+        num_batch = 0
+        for protein, ligand, protein_mask, ligand_mask, y in train_loader:
+            protein = protein.to(device)
+            ligand = ligand.to(device)
+            protein_mask = protein_mask.to(device)
+            ligand_mask = ligand_mask.to(device)
+            y = y.to(device)
+            optimizer.zero_grad()
+            output = model(protein, ligand, protein_mask, ligand_mask)
+            loss = compute_loss(output, y, pos_weight=pos_weight, loss_type=loss_type, gamma=loss_gamma, alpha=loss_alpha)
+            loss.backward()
+            optimizer.step()
+            epoch_loss += loss.item() * y.shape[0]
+            num_batch += y.shape[0]
+        avg_loss = epoch_loss / max(num_batch, 1)
+        metrics = evaluate_model(model, inner_val_loader, device)
+        curve.append({
+            "epoch": epoch,
+            "train_loss": float(avg_loss),
+            "inner_f1": float(metrics["f1"]),
+            "inner_precision": float(metrics["precision"]),
+            "inner_recall": float(metrics["recall"]),
+            "inner_roc_auc": float(metrics["roc_auc"]),
+            "inner_pr_auc": float(metrics["pr_auc"]),
+        })
+        if writer is not None:
+            writer.add_scalar(f"fold_{fold_id}/inner_train_loss", avg_loss, epoch)
+            for key in ("accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"):
+                writer.add_scalar(f"fold_{fold_id}/inner_val_{key}", metrics[key], epoch)
+        if metrics["f1"] > best_f1:
+            best_f1 = float(metrics["f1"])
+            best_epoch = epoch
+        _log(f"{progress_prefix}Fold {fold_id} | inner epoch {epoch}/{epochs} | loss={avg_loss:.4f} | inner_val_f1={metrics['f1']:.4f}")
+    return best_epoch, best_f1, curve
+
+
+def _train_fixed_epochs(model, train_loader, device, epochs: int, lr: float, pos_weight: float = 1.0, loss_type: str = "bce", loss_gamma: float = 2.0, loss_alpha: float = 0.25, writer: SummaryWriter = None, fold_id: int = 0, phase: str = "refit", progress_prefix: str = ""):
+    """固定轮数训练（不评估验证集），用于按内层选出的 epoch 在完整外层训练折上 refit。"""
+    optimizer = optim.Adam(model.parameters(), lr=lr)
+    pos_weight = float(pos_weight) if pos_weight is not None else 1.0
+    for epoch in range(1, epochs + 1):
+        model.train()
+        epoch_loss = 0.0
+        num_batch = 0
+        for protein, ligand, protein_mask, ligand_mask, y in train_loader:
+            protein = protein.to(device)
+            ligand = ligand.to(device)
+            protein_mask = protein_mask.to(device)
+            ligand_mask = ligand_mask.to(device)
+            y = y.to(device)
+            optimizer.zero_grad()
+            output = model(protein, ligand, protein_mask, ligand_mask)
+            loss = compute_loss(output, y, pos_weight=pos_weight, loss_type=loss_type, gamma=loss_gamma, alpha=loss_alpha)
+            loss.backward()
+            optimizer.step()
+            epoch_loss += loss.item() * y.shape[0]
+            num_batch += y.shape[0]
+        avg_loss = epoch_loss / max(num_batch, 1)
+        if writer is not None:
+            writer.add_scalar(f"fold_{fold_id}/{phase}_train_loss", avg_loss, epoch)
+        _log(f"{progress_prefix}Fold {fold_id} | {phase} epoch {epoch}/{epochs} | loss={avg_loss:.4f}")
+
+
 def _save_fold_predictions(output_dir: Path, fold_id: int, sample_idx: np.ndarray, labels: np.ndarray, preds: np.ndarray, threshold: float):
     """Persist per-sample predictions for one fold.
 
@@ -716,6 +834,11 @@ def run_single_task(config):
         writer = SummaryWriter(log_dir=str(log_dir))
         threshold = float(getattr(config, "threshold", 0.5))
         patience = int(getattr(config, "patience", 0) or 0)
+        nested_selection = bool(getattr(config, "nested_selection", False))
+        inner_split_dir = getattr(config, "inner_split_dir", None)
+        if nested_selection and not inner_split_dir:
+            raise ValueError("--nested_selection requires --inner_split_dir")
+        nested_records = []
         fold_metrics = []
         # Records for downstream analysis (bootstrap CI, multi-seed comparison):
         # fold_splits stores the exact sample indices per fold; oof_records
@@ -734,43 +857,102 @@ def run_single_task(config):
             # pin_memory=True: 每步要把 ~250 MB 的 padded 特征拷到 GPU，pinned
             # 内存能让 H2D 拷贝走 DMA 并异步进行；实测单步 260ms -> 221ms。
             # 它只影响内存页属性，不改变数值或随机性。
-            train_loader = DataLoader(train_dataset, batch_size=config.batch_size, shuffle=True, pin_memory=True)
             val_loader = DataLoader(val_dataset, batch_size=config.batch_size, shuffle=False, pin_memory=True)
-            model = ProteinLigandInteractionModel(
-                protein_embed_dim=protein_dim,
-                ligand_embed_dim=ligand_dim,
-                hidden_dim=config.hidden_dim,
-                protein_self_attn_layers=config.protein_self_attn_layers,
-                ligand_self_attn_layers=config.ligand_self_attn_layers,
-                cross_attn_layers=config.cross_attn_layers,
-                num_heads=config.num_heads,
-                fc_hidden_dims=config.fc_hidden_dims,
-                dropout_rate=config.dropout_rate,
-                max_protein_len=config.max_protein_len,
-                max_ligand_len=config.max_ligand_len,
-            ).to(device)
-            # 快照 hparams：fold 结束时 model 会被 del，之后写 metrics.json 时
-            # 不能再访问 model.hparams。
-            model_hparams = dict(model.hparams)
             train_labels = labels[train_idx].reshape(-1)
             fold_pos_weight = compute_positive_class_weight(train_labels, fallback=getattr(config, "pos_weight", None) or 1.0)
-            best_state, best_f1 = train_one_fold(
-                model,
-                train_loader,
-                val_loader,
-                device,
-                config.epochs,
-                config.lr,
-                writer=writer,
-                fold_id=fold_id,
-                pos_weight=fold_pos_weight,
-                loss_type=getattr(config, "loss_type", "bce"),
-                loss_gamma=getattr(config, "loss_gamma", 2.0),
-                loss_alpha=getattr(config, "loss_alpha", 0.25),
-                patience=patience,
-                progress_prefix=f"[CV {config.run_name}] ",
-            )
-            model.load_state_dict(best_state)
+            if nested_selection:
+                # 嵌套选模：outer train 内再切 inner train/val，只用 inner val 选 epoch，
+                # 再在完整 outer train 上 refit 恰好 best_epoch 轮；outer val 不参与任何选模。
+                inner_train_idx, inner_val_idx = _load_inner_indices(inner_split_dir, fold_id, train_idx, val_idx, orig_idx)
+                nested_seed = int(config.seed) * 1000 + int(fold_id)
+                set_seed(nested_seed)
+                inner_train_dataset = build_dataset(dataset, inner_train_idx)
+                inner_val_dataset = build_dataset(dataset, inner_val_idx)
+                inner_train_loader = DataLoader(inner_train_dataset, batch_size=config.batch_size, shuffle=True, pin_memory=True)
+                inner_val_loader = DataLoader(inner_val_dataset, batch_size=config.batch_size, shuffle=False, pin_memory=True)
+                inner_labels = labels[inner_train_idx].reshape(-1)
+                inner_pos_weight = compute_positive_class_weight(inner_labels, fallback=getattr(config, "pos_weight", None) or 1.0)
+                model_inner = _make_model(protein_dim, ligand_dim, config).to(device)
+                model_hparams = dict(model_inner.hparams)
+                best_epoch, best_inner_f1, inner_curve = _train_and_select_inner(
+                    model_inner,
+                    inner_train_loader,
+                    inner_val_loader,
+                    device,
+                    config.epochs,
+                    config.lr,
+                    pos_weight=inner_pos_weight,
+                    loss_type=getattr(config, "loss_type", "bce"),
+                    loss_gamma=getattr(config, "loss_gamma", 2.0),
+                    loss_alpha=getattr(config, "loss_alpha", 0.25),
+                    writer=writer,
+                    fold_id=fold_id,
+                    progress_prefix=f"[CV nested {config.run_name}] ",
+                )
+                nested_records.append({
+                    "fold": fold_id,
+                    "nested_seed": nested_seed,
+                    "best_epoch": int(best_epoch),
+                    "best_inner_f1": float(best_inner_f1),
+                    "n_inner_train": int(len(inner_train_idx)),
+                    "n_inner_val": int(len(inner_val_idx)),
+                    "n_inner_val_pos": int(labels[inner_val_idx].sum()),
+                    "inner_curve": inner_curve,
+                })
+                _log(f"[CV nested {config.run_name}] fold {fold_id} selected best_epoch={best_epoch} (inner_val_f1={best_inner_f1:.4f})")
+                del model_inner, inner_train_loader, inner_val_loader, inner_train_dataset, inner_val_dataset
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                # Refit：相同初始化种子，在完整 outer train 上训练恰好 best_epoch 轮。
+                set_seed(nested_seed)
+                train_loader = DataLoader(train_dataset, batch_size=config.batch_size, shuffle=True, pin_memory=True)
+                model = _make_model(protein_dim, ligand_dim, config).to(device)
+                _train_fixed_epochs(
+                    model,
+                    train_loader,
+                    device,
+                    int(best_epoch),
+                    config.lr,
+                    pos_weight=fold_pos_weight,
+                    loss_type=getattr(config, "loss_type", "bce"),
+                    loss_gamma=getattr(config, "loss_gamma", 2.0),
+                    loss_alpha=getattr(config, "loss_alpha", 0.25),
+                    writer=writer,
+                    fold_id=fold_id,
+                    phase="refit",
+                    progress_prefix=f"[CV nested refit {config.run_name}] ",
+                )
+                best_state = {k: v.detach().clone().cpu() for k, v in model.state_dict().items()}
+                model.load_state_dict(best_state)
+                with open(output_dir / "nested_selection.json", "w", encoding="utf-8") as f:
+                    json.dump({
+                        "protocol": "select best epoch by inner-validation F1@0.5, then refit on full outer train for exactly best_epoch epochs",
+                        "seed_convention": "nested_seed = seed * 1000 + fold_id (same seed for inner search and refit init)",
+                        "folds": nested_records,
+                    }, f, indent=2)
+            else:
+                train_loader = DataLoader(train_dataset, batch_size=config.batch_size, shuffle=True, pin_memory=True)
+                model = _make_model(protein_dim, ligand_dim, config).to(device)
+                # 快照 hparams：fold 结束时 model 会被 del，之后写 metrics.json 时
+                # 不能再访问 model.hparams。
+                model_hparams = dict(model.hparams)
+                best_state, best_f1 = train_one_fold(
+                    model,
+                    train_loader,
+                    val_loader,
+                    device,
+                    config.epochs,
+                    config.lr,
+                    writer=writer,
+                    fold_id=fold_id,
+                    pos_weight=fold_pos_weight,
+                    loss_type=getattr(config, "loss_type", "bce"),
+                    loss_gamma=getattr(config, "loss_gamma", 2.0),
+                    loss_alpha=getattr(config, "loss_alpha", 0.25),
+                    patience=patience,
+                    progress_prefix=f"[CV {config.run_name}] ",
+                )
+                model.load_state_dict(best_state)
 
             # Single inference pass: reuse the probabilities for both the metrics
             # and the persisted per-sample table.
@@ -835,6 +1017,8 @@ def run_single_task(config):
             "std_metrics": std_metrics,
             "pooled_oof_metrics": pooled_metrics,
         }
+        if nested_selection:
+            payload["nested_selection"] = nested_records
         with open(output_dir / "metrics.json", "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2)
         return avg_metrics
@@ -1008,6 +1192,23 @@ def build_parser():
         ),
     )
     parser.add_argument("--gpu", type=int, default=DEFAULT_CONFIG["gpu"])
+    parser.add_argument(
+        "--nested_selection",
+        action="store_true",
+        default=DEFAULT_CONFIG["nested_selection"],
+        help=(
+            "Enable nested epoch selection: within each outer training fold, split out "
+            "an inner validation split (from --inner_split_dir), pick best epoch by inner "
+            "validation F1@0.5, then refit on the full outer training fold for exactly "
+            "best_epoch epochs. Outer validation folds never participate in selection."
+        ),
+    )
+    parser.add_argument(
+        "--inner_split_dir",
+        type=str,
+        default=DEFAULT_CONFIG["inner_split_dir"],
+        help="Directory containing fold_{k}_inner.json files produced by nested/make_inner_splits.py.",
+    )
     return parser
 
 
@@ -1052,6 +1253,8 @@ def parse_config(args):
         seed=args.seed,
         shuffle_labels=args.shuffle_labels,
         gpu=args.gpu,
+        nested_selection=args.nested_selection,
+        inner_split_dir=args.inner_split_dir,
     )
     return config
 

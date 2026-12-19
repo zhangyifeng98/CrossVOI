@@ -35,6 +35,8 @@ is under active development; this document describes what is implemented today.
 | Multi-seed / multi-GPU batch execution | `run_batch_tasks.py`, `run_cv_seeds.sh`, `batch_train.sh` |
 | Decision-threshold search on a validation fold | `search_threshold.py` |
 | Legacy single-checkpoint inference | `predict.py` |
+| Load released checkpoints from HuggingFace Hub | `tools/hf_checkpoint.py`, `hf://` specs in `attention_extraction.py` |
+| Publish local checkpoints to HuggingFace Hub | `tools/publish_checkpoints.py` |
 
 ### Interpretability framework
 
@@ -254,6 +256,54 @@ For stricter generalisation estimates, `tools/make_similarity_split.py` and
 `tools/make_ligand_split.py` cluster near-identical proteins or ligands and
 assign whole clusters to one split. See [`tools/README.md`](tools/README.md).
 
+### 5.6 Use a released checkpoint (HuggingFace)
+
+Trained checkpoints are distributed through a HuggingFace Hub *model*
+repository rather than committed to git (see §8). Downloads are cached under
+`models/hf/<owner>__<repo>/` by default; override with `--cache-root` or the
+`CROSSVOI_HF_CACHE` environment variable.
+
+```bash
+# List the runs published in a repository
+python tools/hf_checkpoint.py --repo-id <owner>/<repo> --list
+
+# Fetch (and cache) one fold's checkpoint; prints the local run directory
+python tools/hf_checkpoint.py --repo-id <owner>/<repo> \
+  --run-name <run_name> --fold 1
+
+# Extraction tools accept hf:// specs directly (run name embedded in the path)
+python extract_cross_attention.py \
+  --model hf://<owner>/<repo>/<run_name> \
+  --feature_cache_path data/dataset_features.npz \
+  --output extracted_attention_scores/protein_cross_attention_scores.csv
+```
+
+The published layout is `runs/<run_name>/{fold_*.pt,metrics.json,config.json}`.
+A flat layout with `fold_*.pt` at the repository root is also recognised. Once
+fetched, the local run directory can be passed to any tool exactly like a
+directory written by `train.py` (e.g. `--model models/hf/.../runs/<run_name>`).
+Use `--local-files-only` to work without contacting the Hub.
+
+To publish local runs (requires `hf auth login` or `HF_TOKEN`):
+
+```bash
+# validate, assemble and generate the model card without uploading
+python tools/publish_checkpoints.py \
+  --repo-id <owner>/<repo> \
+  --run-dir runs/<run_name> \
+  --dry-run --staging-dir tmp/hf_staging
+
+# upload
+python tools/publish_checkpoints.py \
+  --repo-id <owner>/<repo> \
+  --run-dir runs/<run_name> \
+  --commit-message "Add <run_name> checkpoints"
+```
+
+Each checkpoint is validated against the inferred architecture before upload.
+The generated model card omits metric tables unless `--include-metrics` is
+passed; supply your own card with `--model-card <file.md>`.
+
 ---
 
 ## 6. Training controls
@@ -448,7 +498,7 @@ the corrected value.
 ### 7.9 Current limitations and roadmap
 
 The framework is usable today for the capabilities listed above. The following
-generalisation work is planned and tracked in `tools/README.md`:
+generalisation work is planned and tracked in [`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md):
 
 - a model-adapter interface, so probes do not depend on the concrete
   `models.py` state-dict keys;
@@ -476,14 +526,21 @@ intentionally excluded and must be generated or mounted locally:
 | Pretrained encoders | `tools/download_models.py` (downloads into `feature_models/`) |
 | Split files | `train.py` (built-in splits) or `tools/make_similarity_split.py` / `tools/make_ligand_split.py` |
 | Similarity-pair cache | created automatically by the split builders under `.cache/` |
-| Checkpoints and run directories | `train.py` |
+| Checkpoints and run directories | `train.py`, or a released Hub repository via `tools/hf_checkpoint.py` |
+| Model card and Hub package | `tools/publish_checkpoints.py` |
 | Attention shards | `tools/extract_multi_attention.py` |
 | Reports and figures | re-run the corresponding tools |
 
 Local artefacts are kept outside the package tree (in the development layout,
-they live under the repository-root `local_artifacts/` directory). A
-`.gitignore` is provided so that caches, checkpoints, logs and generated splits
-cannot be committed accidentally.
+they live under the repository-root `local_artifacts/` directory). Downloaded
+Hub checkpoints default to `models/hf/`. A `.gitignore` is provided so that
+caches, checkpoints, logs and generated splits cannot be committed accidentally.
+
+Trained checkpoints are shared through a HuggingFace Hub model repository,
+never through git. `tools/hf_checkpoint.py` fetches a run directory (or
+resolves an `hf://<owner>/<repo>[/<run_name>]` spec) into the local cache;
+`tools/publish_checkpoints.py` validates and uploads local run directories
+together with a `config.json`, the original `metrics.json` and a model card.
 
 ---
 
