@@ -58,10 +58,7 @@ def log(message: str):
 def _resolve_hf_checkpoint(model_arg: str, run_dir: Optional[str],
                            fold: Optional[int]) -> Tuple[Path, Optional[Path]]:
     """Fetch an ``hf://`` checkpoint through ``tools/hf_checkpoint.py``."""
-    tools_dir = str(Path(__file__).resolve().parents[2] / "tools")
-    if tools_dir not in sys.path:
-        sys.path.insert(0, tools_dir)
-    import hf_checkpoint  # lazy: only needed for HuggingFace-backed runs
+    from crossvoi.core import hf_checkpoint  # lazy: only for HuggingFace runs
 
     return hf_checkpoint.resolve_checkpoint(
         model_arg,
