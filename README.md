@@ -484,19 +484,21 @@ the corrected value.
 The framework is usable today for the capabilities listed above: shared
 statistics and probe implementations live under `crossvoi/`, the `tools/` scripts
 are thin compatible CLIs, outputs follow versioned schemas, and CPU tests cover
-the core, metrics and import structure (`tests/`).
+the core, metrics, import structure and a toy end-to-end pipeline (`tests/`).
+Access to the concrete root-level implementation is funnelled through two small
+bridges (`crossvoi/core/model.py` for the model class and checkpoint loading,
+`crossvoi/core/encoders.py` for feature extractors); no probe imports the legacy
+`models.py` / `utils.py` modules directly.  GitHub Actions runs the CPU tests on
+every push and pull request.
 
 The following generalisation work remains and is tracked in
 [`docs/REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md):
 
-- a full model-adapter interface, so no probe still imports the concrete
-  `models.py` / `utils.py` classes;
 - an arbitrary reference axis instead of a configurable default;
 - a run registry / manifest instead of directory-name globs;
 - every probe using the shared null-model and bootstrap implementations;
 - a unified report template and machine-checkable report lints;
-- modality-A/B abstraction for tasks other than protein × ligand;
-- deeper end-to-end regression tests on top of the CPU toy demo.
+- modality-A/B abstraction for tasks other than protein × ligand.
 
 Until these land, scripts that touch a reference axis or a project-specific
 directory keep those choices as explicit CLI arguments.

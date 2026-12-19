@@ -257,6 +257,14 @@ project/
   `attention_reproducibility` 单 seed 报告对 `None` 格式化崩溃；新增对应测试与 demo `--help` 测试。
 - 新增结构测试：`crossvoi` 与 `tools` 在仅 `PYTHONPATH=project`/`project:project/tools` 下
   全部可导入；库入口路径参数改为显式必填（CLI 默认值保持兼容）。
+- legacy import 收敛：库内对根目录模块的访问只保留两个桥接点——
+  `crossvoi/core/model.py`（`ProteinLigandInteractionModel`、`build_model`、checkpoint
+  加载等）与 `crossvoi/core/encoders.py`（延迟导入特征提取器）；探针与报告模块均改用
+  `crossvoi.core.*`，`classification_metrics` 移入 `crossvoi/metrics/stats.py`
+  （数值与 `train.compute_metrics` 一致）；新增结构测试禁止其它文件导入 legacy 模块。
+- 端到端与 CI：新增 `tests/test_toy_pipeline.py`（缩减参数跑通 toy 全链路）与
+  `.github/workflows/ci.yml`（compileall + core/schema 测试 + `regional_statistics
+  --selftest` + toy 端到端）。
 
 ### 5.1 稳妥施工原则（每个阶段都适用）
 
