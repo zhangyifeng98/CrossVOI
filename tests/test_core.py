@@ -116,6 +116,59 @@ def test_adapter_readout_and_batches():
     assert lig_mean.shape == (4, ligand_dim)
 
 
+def test_p3_library_helpers():
+    from crossvoi.core import hf_checkpoint
+    from crossvoi.core import publish_checkpoints as pub
+    from crossvoi.metrics import scales
+    from crossvoi.probes import regional
+
+    # hf_checkpoint spec/layout helpers
+    assert hf_checkpoint.parse_hf_spec("hf://owner/repo/run1") == ("owner/repo", "run1")
+    assert hf_checkpoint.parse_hf_spec("hf://owner/repo#run2") == ("owner/repo", "run2")
+    assert hf_checkpoint.repo_slug("owner/repo") == "owner__repo"
+    assert hf_checkpoint._discover_layout(
+        ["runs/a/fold_1.pt", "runs/b/best_model.pt", "fold_2.pt"]
+    ) == (["a", "b"], True)
+
+    # publish_checkpoints metadata helpers
+    hparams = {key: pub.ARCH_DEFAULTS[key] for key in pub.ARCH_KEYS}
+    config_json = pub.build_config_json(
+        "run_toy",
+        {"config": {"protein_model": "esm2", "ligand_model": "morgan",
+                    "threshold": 0.5, "seed": 1}},
+        hparams,
+        ["fold_1.pt"],
+    )
+    assert config_json["format"] == "crossvoi-checkpoint-v1"
+    minimal = pub.build_minimal_metrics("run_toy", config_json)
+    assert minimal["run_name"] == "run_toy"
+    card = pub.build_model_card(
+        "owner/repo",
+        [{"run_name": "run_toy", "config_json": config_json,
+          "metrics": {"final_metrics": {"roc_auc": 0.8}}}],
+        include_metrics=True,
+    )
+    assert "run_toy" in card and "ROC AUC" in card
+
+    # regional statistics helpers
+    rng = np.random.default_rng(1)
+    profiles = {}
+    for pid in range(4):
+        L = 80 + pid * 5
+        base = rng.normal(size=L)
+        profiles[pid] = {seed: base + 0.2 * rng.normal(size=L) for seed in range(1, 6)}
+    hist = regional.relative_position_hist(np.arange(10.0), nb=4)
+    assert hist.shape == (4,) and abs(hist.sum() - 1.0) < 1e-12
+    assert regional.spearman_brown(0.5, 2.0) > 0.5
+    scan = regional.scale_scan(profiles, windows=(5, 10), n_draws=2, mode="floor", seed=0)
+    assert set(scan) == {5, 10}
+    assert regional.position_prior_control(profiles, nb=5)["n_protein"] == 4
+    cons = regional.consensus_diagnostics(profiles, windows=(5,), mode="floor")
+    assert 5 in cons
+    assert "spearman_brown_pred_2v2" in cons[5]
+    assert scales.block_mean(np.arange(10.0), 5, "floor").size == 2
+
+
 def test_artifacts_roundtrip(tmp_path=None):
     import tempfile
 
