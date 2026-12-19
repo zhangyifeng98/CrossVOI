@@ -147,7 +147,7 @@ flowchart LR
 
 | 子类 | 脚本 |
 |---|---|
-| 共享/内部 | `_instr_common.py`、`hf_checkpoint.py`、`publish_checkpoints.py`、`download_models.py`、`test_feature_calls.py` |
+| 共享/内部 | `hf_checkpoint.py`、`publish_checkpoints.py`、`download_models.py`、`test_feature_calls.py`（`_instr_common.py` 已于 P3 退役，见 git 历史） |
 | 数据/切分 | `folds_json_to_idx_csv.py`、`make_similarity_split.py`、`make_ligand_split.py` |
 | 注意力提取与可靠性 | `extract_multi_attention.py`、`aggregate_attention.py`、`attention_reproducibility.py`、`attention_analyzer.py`、`attention_counterfactual.py`、`regional_statistics.py`、`reference_frame_profile.py`、`region_segmentation.py` |
 | 表征/信息流 | `effective_rank.py`、`discriminative_rank.py`、`linear_probe.py`、`protein_cross_probe.py`、`ligand_identity_simple.py`、`layerwise_information.py`、`pathway_patching.py`、`factorial_interaction.py`、`info_theory_probe.py`、`prott5_attention.py` |
@@ -220,10 +220,22 @@ project/
 | **P0 分类落地** ✅ 2026-12-19 | 按 §3.1 迁出 27 个论文脚本到 `paper_revision/code/tools/`；更新 `project/README.md`、`project/tools/README.md` 中的索引与节选；不删文件 | `project/` 内不再有论文专用脚本（剩 36 个）；`paper_revision/code/tools/` 有 27 个 + README；编译通过 |
 | **P1 公共库抽取** ✅ 2026-12-19 | 建立 `crossvoi/core`、`crossvoi/metrics`：checkpoint/config 解析（复用 `hf_checkpoint` 风格）、`ModelAdapter`、attention hook、掩码/池化、bootstrap、零模型、输出工具 | 3–4 个代表工具（`effective_rank`、`layerwise_information`、`aggregate_attention`、`attention_reproducibility`）改为「库函数 + 薄 CLI」，结果与旧脚本数值一致；已用 toy golden 基线逐文件核对（`effective_rank` 的 `mean_pairwise_cosine` 采样列为随机量，其余逐字节一致） |
 | **P2 输出规范与测试** ✅ 2026-12-19 | 新增 `crossvoi/core/schema.py`：5 个核心输出的版本化 schema（`summary`/`config` 必填键、记录字段、必需表列、口径 `conventions`）+ `build_manifest`/`write_manifest` 统一写 `run_meta.json` + `validate_summary`/`validate_tables`；P1 已迁移探针（`attention_profile`、`rank_summary`、`layerwise_trajectory`）与一般探针（reproducibility）已接入，`pathway_recovery`/`occlusion_profile` 的 schema 已定义、待 P3 迁移时接入；新增 `tests/test_schema.py` | 三个已迁移核心探针输出通过 schema 校验；toy golden 数值逐项一致（`rank` 的 `mean_pairwise_cosine` 随机采样列除外）；`tests/test_core.py` 与 `tests/test_schema.py` 全部通过 |
-| **P3 其余探针迁移** | §3.2 其余工具逐个迁移到库；`_instr_common.py` 退役；合并入口保留兼容壳 | 原有常用 CLI 命令仍可用 |
+| **P3 其余探针迁移**（进行中） | §3.2 其余工具逐个迁移到库；`_instr_common.py` 退役；合并入口保留兼容壳 | 原有常用 CLI 命令仍可用 |
 | **P4 定位重写** | README 主叙事改为「VOI 参考模型 + 可解释性干实验框架」；`examples/toy` 增加「提取 → 指标 → 报告」完整演示 | 新读者按 README 能在 CPU 上跑通 toy 全流程 |
 
 依赖关系：P0 独立可先做；P1 是核心；P3 依赖 P1 + P2；P4 最后做。
+
+### P3 进度（2026-12-19）
+
+已迁移（薄 CLI 保留原参数/默认值与旧 helper 名 re-export，toy golden 数值逐项核对）：
+
+- `crossvoi/core/adapter.py`：共享 `get_batch`（feature cache → 模型输入张量）。
+- `crossvoi/probes/pathway.py` + `tools/pathway_patching.py`：接入 `pathway_recovery` schema（`SUMMARY.json` + `run_meta.json`）。
+- `crossvoi/probes/discriminative.py` + `tools/discriminative_rank.py`；`crossvoi/probes/info_theory.py` + `tools/info_theory_probe.py`（非核心探针，保留旧 summary 文件 + 新增 `run_meta.json`）。
+- `crossvoi/probes/occlusion.py` + `tools/occlusion_attribution.py`：接入 `occlusion_profile` schema；保留 `effect_size_summary.json` 兼容输出。
+- `tools/_instr_common.py` 已退役（无剩余 import；旧文件可从 git 历史恢复）。
+
+待迁移：§3.2 其余工具（注意力提取/可靠性、区域与行为探针、评估/报告/导出等）。
 
 ### 5.1 稳妥施工原则（每个阶段都适用）
 

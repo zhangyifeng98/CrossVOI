@@ -201,10 +201,13 @@ python tools/regional_statistics.py --selftest
 python tools/regional_statistics.py --prefix extracted_attention
 ```
 
-`_instr_common.py` is an internal helper module (not a CLI tool). It centralises
-loading, sharding, hooks and metric forwarding for the information-flow tools;
-it re-exports the shared metric implementations rather than defining a second
-copy.
+`_instr_common.py` has been retired: the shared loading, batching, hook and
+metric implementations now live in the `crossvoi` package (`crossvoi/core`,
+`crossvoi/metrics`). Migrated probes keep their original CLI here as thin
+wrappers over `crossvoi.probes.*` (`pathway_patching`, `discriminative_rank`,
+`info_theory_probe`, `occlusion_attribution`, `layerwise_information`, …), and
+also expose a versioned `SUMMARY.json` / `run_meta.json` where the probe is part
+of the core schema contract.
 
 ---
 
