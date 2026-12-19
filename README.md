@@ -44,16 +44,16 @@ is under active development; this document describes what is implemented today.
 |---|---|---|
 | Extraction | Self- and cross-attention, per residue / per token, single or multi-checkpoint | `extract_self_attention.py`, `extract_cross_attention.py`, `attention_extraction.py`, `tools/extract_multi_attention.py` |
 | Aggregation | Shard → per-protein profiles, layer/head/VOC reductions | `tools/aggregate_attention.py` |
-| Reproducibility | Ligand-sampling, split and seed variance; circular-shift null models | `tools/attention_reproducibility.py`, `tools/attention_stability_aligned.py` |
+| Reproducibility | Ligand-sampling, split and seed variance; circular-shift null models | `tools/attention_reproducibility.py` |
 | Regional statistics | Position-prior control, block means, scale curves, recurrence | `tools/regional_statistics.py` |
-| Reference frames | Project any profile onto a common residue axis | `tools/reference_frame_profile.py`, `tools/build_or51e2_frame.py` |
+| Reference frames | Project any profile onto a common residue axis | `tools/reference_frame_profile.py` |
 | Structure discovery | Unsupervised segment boundaries with shift/mismatch nulls | `tools/region_segmentation.py` |
 | Representation | Effective rank, discriminative rank, layerwise probes, identity separability | `tools/effective_rank.py`, `tools/discriminative_rank.py`, `tools/linear_probe.py`, `tools/protein_cross_probe.py`, `tools/ligand_identity_simple.py` |
 | Information flow | Layerwise mutual information, pathway-level activation patching | `tools/layerwise_information.py`, `tools/pathway_patching.py` |
 | Capacity & complexity | AUROC → bits, label entropy, factorial designs, parameter grids | `tools/info_theory_probe.py`, `tools/factorial_interaction.py`, `tools/effective_rank.py` |
 | Behaviour probes | Occlusion attribution, counterfactual substitution, ligand swap | `tools/occlusion_attribution.py`, `tools/attention_counterfactual.py`, `tools/ligand_swap_probe.py` |
 | Cross-metric checks | Does attention agree with the model's actual dependence? | `tools/cross_metric_convergence.py`, `tools/occlusion_region_profile.py` |
-| Evaluation | Cross-validation report with bootstrap CIs, paired ΔAUC, F1 discipline, split audits | `tools/cv_report.py`, `tools/paired_auc_bootstrap.py`, `tools/f1_audit.py`, `tools/split_stats.py` |
+| Evaluation | Cross-validation report with bootstrap CIs, paired ΔAUC, split audits | `tools/cv_report.py`, `tools/paired_auc_bootstrap.py`, `tools/split_stats.py` |
 | Visualisation / export | Attention heatmaps, PDB B-factor painting | `tools/attention_analyzer.py`, `tools/apply_attention_to_pdb.py` |
 
 A detailed per-script index is maintained in [`tools/README.md`](tools/README.md).
@@ -401,11 +401,6 @@ Key implementation facts to keep in mind when reading the outputs:
   ligand-sampling noise (split the positive ligand set in half), training-split
   noise (different folds, same seed), and seed noise. It also provides a
   circular-shift null that preserves the profile's autocorrelation.
-- `tools/attention_stability_aligned.py` recomputes cross-seed agreement on a
-  common reference axis rather than on relative position bins.
-- `tools/sequence_vs_profile_similarity.py` tests whether the residual profile
-  encodes protein identity, using partial Spearman correlation with
-  protein-label permutation nulls.
 
 ### 7.4 Regional statistics
 
@@ -428,9 +423,7 @@ Related tools:
 - `tools/region_segmentation.py` — unsupervised segment discovery with shift and
   mismatch nulls;
 - `tools/reference_frame_profile.py` — project profiles onto a common residue
-  axis, with per-residue coverage reported;
-- `tools/build_or51e2_frame.py` — an example reference-axis builder that can be
-  used as a template for other references.
+  axis, with per-residue coverage reported.
 
 ### 7.5 Representation and capacity
 
@@ -443,7 +436,6 @@ Related tools:
 | Can identity be read from attention fingerprints? | `tools/ligand_identity_simple.py` |
 | How many bits does the model carry? | `tools/info_theory_probe.py` (AUROC → bits, label entropy) |
 | Is capacity or representation the limiting factor? | `tools/factorial_interaction.py` (capacity-matched 2×2) |
-| Is a positional preference inherited from the encoder? | `tools/encoder_vs_model_population.py`, `tools/plm_decoupling_probe.py` |
 | Where do label bits enter and leave? | `tools/layerwise_information.py` |
 | Which internal pathway carries the signal? | `tools/pathway_patching.py` |
 
@@ -476,14 +468,8 @@ the corrected value.
   ligand) is the honest choice for grouped splits.
 - `tools/paired_auc_bootstrap.py` — paired, fold-stratified ΔAUC between
   configurations.
-- `tools/f1_audit.py` — recomputes F1 at a fixed threshold across runs and shows
-  whether per-run threshold tuning reorders the leaderboard.
 - `tools/split_stats.py` — per-fold statistics and cross-fold leakage audits.
-- `tools/length_stratified_auc.py` — length-stratified AUC with grouped
-  bootstrap.
 - `tools/performance_figures.py` — summary tables and ROC/PR curves.
-- `tools/lint_reports.py` — checks that deprecated numbers and paths are marked
-  as deprecated.
 
 ### 7.8 Visualisation and export
 
@@ -491,9 +477,8 @@ the corrected value.
   pickle dump.
 - `tools/apply_attention_to_pdb.py` — write a per-residue score into a PDB
   B-factor column for structure viewers.
-- `tools/reference_frame_profile.py` and `tools/build_or51e2_frame.py` provide
-  the alignment machinery needed to compare profiles across receptors of
-  different lengths.
+- `tools/reference_frame_profile.py` provides the alignment machinery needed to
+  compare profiles across receptors of different lengths.
 
 ### 7.9 Current limitations and roadmap
 

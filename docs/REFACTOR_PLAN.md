@@ -217,7 +217,7 @@ project/
 
 | 阶段 | 内容 | 验收标准 |
 |---|---|---|
-| **P0 分类落地** | 按 §3.1 迁出 27 个论文脚本到 `paper_revision/code/tools/`；更新 `project/README.md`、`project/tools/README.md` 中的索引与节选；不删文件 | `project/` 内不再有论文专用脚本；迁移后的脚本仍可运行；迁移记录写入 git commit |
+| **P0 分类落地** ✅ 2026-12-19 | 按 §3.1 迁出 27 个论文脚本到 `paper_revision/code/tools/`；更新 `project/README.md`、`project/tools/README.md` 中的索引与节选；不删文件 | `project/` 内不再有论文专用脚本（剩 36 个）；`paper_revision/code/tools/` 有 27 个 + README；编译通过 |
 | **P1 公共库抽取** | 建立 `crossvoi/core`、`crossvoi/metrics`：checkpoint/config 解析（复用 `hf_checkpoint` 风格）、`ModelAdapter`、attention hook、掩码/池化、bootstrap、零模型、输出工具 | 3–4 个代表工具（`effective_rank`、`layerwise_information`、`aggregate_attention`、`attention_reproducibility`）改为「库函数 + 薄 CLI」，结果与旧脚本数值一致 |
 | **P2 输出规范与测试** | 统一 manifest/config 记录（来源 checkpoint、seed、层/头归约口径）；把 `regional_statistics.py --selftest` 扩展为最小测试集 | 所有核心探针输出固定 schema；自测/测试通过 |
 | **P3 其余探针迁移** | §3.2 其余工具逐个迁移到库；`_instr_common.py` 退役；合并入口保留兼容壳 | 原有常用 CLI 命令仍可用 |

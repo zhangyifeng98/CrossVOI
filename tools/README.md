@@ -48,8 +48,6 @@ Additional discipline for probes and null models:
 |---|---|---|
 | `download_models.py` | download the pretrained protein / ligand encoders into `feature_models/` | CPU |
 | `test_feature_calls.py` | smoke-test every feature extractor in `utils.py` on one sample | CPU/GPU |
-| `build_onehot_features.py` | build a one-hot protein feature cache (ligand encoder unchanged) | CPU |
-| `build_aacomp_features.py` | build an amino-acid-composition protein feature cache | CPU |
 | `make_similarity_split.py` | sequence-similarity-clustered `idx,dataset` split files | CPU |
 | `make_ligand_split.py` | ligand-similarity-clustered `idx,dataset` split files | CPU |
 | `folds_json_to_idx_csv.py` | convert a run's `folds.json` into external split CSVs | CPU |
@@ -69,9 +67,7 @@ when the data changes.
 | `extract_multi_attention.py` | per-residue attention for every unique protein across all CV checkpoints, one shard per `(seed, fold)` | GPU |
 | `aggregate_attention.py` | turn shards into per-protein profiles | CPU |
 | `attention_reproducibility.py` | ligand-sampling, split and seed variance; circular-shift null | CPU (+ GPU optional) |
-| `attention_stability_aligned.py` | cross-seed agreement measured on a common reference axis | CPU |
 | `attention_analyzer.py` | heatmaps and per-protein aggregation from a pickle dump | CPU |
-| `attention_overview.py` | cross-split overview; its default paths are development-specific — override them | CPU |
 
 `extract_multi_attention.py` supports:
 
@@ -98,10 +94,7 @@ Implementation notes:
 |---|---|---|
 | `regional_statistics.py` | reusable statistics core: correlation, block means, circular shift, position-prior control, scale scans, reliability corrections | CPU |
 | `reference_frame_profile.py` | project any profile onto a common residue axis, reporting per-residue coverage | CPU |
-| `build_or51e2_frame.py` | example reference-axis builder (adapt to another reference) | CPU |
 | `region_segmentation.py` | unsupervised segment discovery with shift / mismatch nulls | CPU |
-| `sequence_vs_profile_similarity.py` | partial Spearman between sequence similarity and residual-profile similarity, with permutation nulls | CPU |
-| `build_attention_tables.py` | collect generated profile CSVs into a markdown table | CPU |
 
 Run `python tools/regional_statistics.py --selftest` after changing any
 statistical helper.
@@ -125,8 +118,6 @@ another directly.
 | `layerwise_information.py` | layerwise `(d_eff, I(Z;Y))` trajectory, with row and grouped splittings | GPU |
 | `pathway_patching.py` | pathway-level activation patching and residual-stream accounting | GPU |
 | `factorial_interaction.py` | capacity-matched 2×2 design (representation × attention) | GPU |
-| `plm_decoupling_probe.py` | compare attention with sequence conservation and representation identity | GPU/CPU |
-| `encoder_vs_model_population.py` | test whether a positional preference is inherited from the frozen encoder | GPU |
 | `prott5_attention.py` | per-residue self-attention of a frozen protein encoder | GPU |
 
 Reporting rules for this group:
@@ -152,8 +143,6 @@ Reporting rules for this group:
 | `cross_metric_convergence.py` | test whether attention and occlusion agree | CPU |
 | `attention_counterfactual.py` | substitute the ligand or protein and test attention sensitivity | GPU |
 | `ligand_swap_probe.py` | measure how much the *prediction* depends on ligand identity | GPU |
-| `end_occlusion_compare.py` | compare occlusion sensitivity between two configurations | GPU |
-| `split_robustness_compare.py` | compare probe and swap results across two split strategies | CPU |
 
 Occlusion and attention are computed by independent mechanisms, so region-level
 agreement is meaningful evidence. Attention alone is not.
@@ -166,15 +155,8 @@ agreement is meaningful evidence. Attention alone is not.
 |---|---|---|
 | `cv_report.py` | rebuild all CV metrics from out-of-fold predictions and attach bootstrap CIs | CPU |
 | `paired_auc_bootstrap.py` | paired, fold-stratified ΔAUC between configurations | CPU |
-| `paired_bootstrap_onehot.py` | paired bootstrap for pretrained versus one-hot protein features | CPU |
-| `protein_encoder_swap.py` | paired bootstrap for protein-encoder substitution | CPU |
-| `ligand_encoder_swap.py` | paired bootstrap for ligand-encoder substitution | CPU |
-| `length_stratified_auc.py` | length-stratified AUC with grouped bootstrap | CPU |
 | `performance_figures.py` | AUROC / AUPRC summary tables and curves | CPU |
-| `f1_audit.py` | recompute F1 at a fixed threshold and audit threshold discipline | CPU |
-| `check_paired_bootstrap.py` | cross-check an ablation table against paired-bootstrap evidence | CPU |
 | `eval_independent_test.py` | score an external test set with the fold checkpoints of one CV run | GPU |
-| `lint_reports.py` | check that deprecated numbers and paths are marked as deprecated | CPU |
 
 `cv_report.py` supports per-sample, per-group and per-fold resampling. For
 grouped splits, resample by the split's group key (protein or ligand); resampling
@@ -187,15 +169,6 @@ individual rows makes the interval far too narrow.
 | Script | Purpose | Device |
 |---|---|---|
 | `apply_attention_to_pdb.py` | write a per-residue score into a PDB B-factor column | CPU |
-| `t1_vs_b_shape.py` | compare profile shape, position prior and cross-model agreement between two architectures | CPU |
-| `t1_vs_b_residual.py` | locate differences after prior subtraction | CPU |
-| `t1_vs_b_temperature.py` | test whether a sharper profile is real structure or a lower softmax temperature | GPU |
-| `t1_vs_b_query_geometry.py` | compare the geometry of cross-attention queries | GPU |
-| `audit_terminal_coverage.py` | test whether a terminal preference is an alignment-coverage artefact | CPU |
-| `audit_terminal_geometry.py` | test whether a terminal preference survives a change of coordinate system | CPU |
-| `compare_shuffle_attention.py` | compare attention under real and shuffled labels | CPU |
-| `compare_randinit_attention.py` | compare attention under trained and randomly initialised weights | CPU |
-| `aggregate_shuffle_labels.py` | aggregate the shuffled-label control runs | CPU |
 
 ---
 
