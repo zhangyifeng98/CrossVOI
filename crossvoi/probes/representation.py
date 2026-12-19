@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from crossvoi.core import schema
 from crossvoi.core.adapter import ModelAdapter
 from crossvoi.core.artifacts import command_line, ensure_dir, write_json
 from crossvoi.core.data import load_feature_cache
@@ -175,7 +176,28 @@ def run(
             "有效秩远小于 hidden_dim ⇒ 存在显著冗余，容量不是瓶颈。"
         ),
     }
-    write_json(out_dir_path / "SUMMARY.json", summary)
+    summary = schema.stamp_summary(summary, "rank_summary")
+    schema.validate_summary("rank_summary", summary)
+    write_json(out_dir_path / schema.SUMMARY_FILENAME, summary)
+    schema.write_manifest(
+        out_dir_path,
+        schema.build_manifest(
+            "rank_summary",
+            probe="effective_rank",
+            config={
+                "split": split, "n_rows_per_fold": n_rows,
+                "batch_size": batch_size, "sample_rng": sample_rng,
+                "hidden_dim": int(df["hidden_dim"].iloc[0]),
+                "smoke": bool(smoke),
+            },
+            command=command,
+            inputs={
+                "runs_root": runs_root, "split": split,
+                "feature_cache": feature_cache_path,
+            },
+        ),
+    )
+    schema.validate_tables("rank_summary", out_dir_path)
 
     if not smoke:
         try:

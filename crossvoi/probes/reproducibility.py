@@ -27,7 +27,9 @@ from itertools import combinations
 
 import numpy as np
 
+from crossvoi.core import schema
 from crossvoi.core.adapter import true_length as _true_length
+from crossvoi.core.artifacts import command_line
 from crossvoi.core.data import load_feature_cache
 from crossvoi.core.model import build_arch_config, load_model, load_run_config
 
@@ -601,6 +603,30 @@ def run(args):
     with open(json_path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2, default=_json_default)
     log(f"wrote {json_path}")
+    schema.write_manifest(
+        out_dir,
+        schema.build_manifest(
+            "reproducibility_diagnostics",
+            probe="attention_reproducibility",
+            config={
+                "windows": windows,
+                "max_proteins": int(getattr(args, "max_proteins", 0)),
+                "null_rng_seed": int(getattr(args, "null_rng_seed", 0)),
+                "split_half": bool(getattr(args, "split_half", False)),
+                "split_half_seed": int(getattr(args, "split_half_seed", 1)),
+                "split_half_samples": int(getattr(args, "split_half_samples", 0)),
+                "fold_samples": int(getattr(args, "fold_samples", 0)),
+                "split_half_rng_seed": int(getattr(args, "split_half_rng_seed", 0)),
+            },
+            command=command_line(),
+            inputs={
+                "input_dir": args.input_dir,
+                "runs_root": getattr(args, "runs_root", None),
+                "feature_cache": getattr(args, "feature_cache", None),
+                "dataset_path": getattr(args, "dataset_path", None),
+            },
+        ),
+    )
 
     log("level summary:")
     for key, value in payload["levels"].items():

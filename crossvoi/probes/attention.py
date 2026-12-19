@@ -29,7 +29,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from crossvoi.core.artifacts import command_line, ensure_dir
+from crossvoi.core import schema
+from crossvoi.core.artifacts import command_line, ensure_dir, write_json
 from crossvoi.core.model import log
 from crossvoi.metrics import stats as _stats
 
@@ -526,6 +527,9 @@ def run(
     if not no_long and not long_frame.empty:
         long_frame.to_csv(out_dir / "per_seed_profiles.csv", index=False)
 
+    seeds_present = sorted(int(seed) for seed in grouped)
+    attention_kind = shards[next(iter(shards))]["meta"]["attention_kind"]
+    elapsed = round(time.time() - started, 2)
     meta = {
         "command": command or command_line(),
         "input_dir": str(input_dir),
@@ -535,12 +539,45 @@ def run(
         "n_shards": len(shards),
         "n_proteins_total": len(per_protein),
         "n_proteins_reported": int(len(summary)),
-        "seeds": sorted(int(seed) for seed in grouped),
-        "elapsed_seconds": round(time.time() - started, 2),
+        "seeds": seeds_present,
+        "elapsed_seconds": elapsed,
     }
-    (out_dir / "run_meta.json").write_text(
-        json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
+    manifest = schema.build_manifest(
+        "attention_profile",
+        probe="aggregate_attention",
+        config={
+            "strategy": strategy, "min_seeds": min_seeds,
+            "top_k": list(top_k), "n_shards": len(shards),
+            "seeds": seeds_present, "no_long": bool(no_long),
+            "attention_kind": attention_kind,
+        },
+        command=command,
+        inputs={"input_dir": str(input_dir)},
     )
+    # Keep the historical flat keys at top level for backward compatibility.
+    for key, value in meta.items():
+        if key != "command":
+            manifest.setdefault(key, value)
+    schema.write_manifest(out_dir, manifest)
+
+    summary_payload = schema.stamp_summary(
+        {
+            "config": {
+                "strategy": strategy, "min_seeds": min_seeds,
+                "top_k": list(top_k), "n_shards": len(shards),
+                "seeds": seeds_present, "no_long": bool(no_long),
+                "attention_kind": attention_kind,
+            },
+            "n_shards": len(shards),
+            "n_proteins_total": len(per_protein),
+            "n_proteins_reported": int(len(summary)),
+            "seeds": seeds_present,
+            "elapsed_seconds": elapsed,
+        },
+        "attention_profile",
+    )
+    schema.validate_summary("attention_profile", summary_payload)
+    write_json(out_dir / schema.SUMMARY_FILENAME, summary_payload)
 
     write_report(out_dir / "report.md", input_dir, strategy, min_seeds,
                  summary, agreement, coverage, shards)
@@ -563,11 +600,15 @@ def run(
             names=np.asarray([per_protein[p][sorted(per_protein[p])[0]]["name"] for p in proteins]),
         )
 
+    if mean_profiles:
+        schema.validate_tables("attention_profile", out_dir)
+
     log(f"[write] {out_dir}")
     for name in ("protein_summary.csv", "seed_agreement.csv", "coverage.csv",
-                 "per_seed_profiles.csv", "mean_profiles.npz", "report.md", "run_meta.json"):
+                 "per_seed_profiles.csv", "mean_profiles.npz", "SUMMARY.json",
+                 "report.md", "run_meta.json"):
         target = out_dir / name
         if target.exists():
             log(f"  {name:24s} {target.stat().st_size / 1024:.1f} KiB")
     log(f"[done] {time.time() - started:.1f}s")
-    return meta
+    return manifest

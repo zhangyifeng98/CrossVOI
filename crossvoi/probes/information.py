@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from crossvoi.core import schema
 from crossvoi.core.adapter import Capture, batch_slices, pool, pool_np
 from crossvoi.core.artifacts import write_json
 from crossvoi.core.data import ensure_key, load_feature_cache, load_labels
@@ -320,7 +321,27 @@ def run(runs_root: str = DEFAULT_RUNS_ROOT, split: str = DEFAULT_SPLIT,
         "route_agreement_bits_max_abs": float(gap.max()) if len(gap) else float("nan"),
         "summary": summary.to_dict(orient="records"),
     }
-    write_json(out_path / "SUMMARY.json", payload)
+    payload = schema.stamp_summary(payload, "layerwise_trajectory")
+    schema.validate_summary("layerwise_trajectory", payload)
+    write_json(out_path / schema.SUMMARY_FILENAME, payload)
+    schema.write_manifest(
+        out_path,
+        schema.build_manifest(
+            "layerwise_trajectory",
+            probe="layerwise_information",
+            config={
+                "n_rows_per_shard": n_rows, "batch_size": batch_size,
+                "probe_folds": probe_folds, "alpha": alpha,
+                "binned_null_reps": binned_null_reps, "split_mode": split_mode,
+                "sample_rng": sample_rng, "seeds": seeds, "smoke": bool(smoke),
+            },
+            inputs={
+                "runs_root": runs_root, "split": split,
+                "feature_cache": feature_cache, "dataset_path": dataset_path,
+            },
+        ),
+    )
+    schema.validate_tables("layerwise_trajectory", out_path)
 
     lines = [
         "# 逐层 (d_eff, I(Z;Y)) 轨迹",
