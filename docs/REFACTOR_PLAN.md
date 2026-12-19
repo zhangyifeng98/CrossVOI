@@ -233,6 +233,7 @@ project/
 - `crossvoi/probes/pathway.py` + `tools/pathway_patching.py`：接入 `pathway_recovery` schema（`SUMMARY.json` + `run_meta.json`）。
 - `crossvoi/probes/discriminative.py` + `tools/discriminative_rank.py`；`crossvoi/probes/info_theory.py` + `tools/info_theory_probe.py`（非核心探针，保留旧 summary 文件 + 新增 `run_meta.json`）。
 - `crossvoi/probes/occlusion.py` + `tools/occlusion_attribution.py`：接入 `occlusion_profile` schema；保留 `effect_size_summary.json` 兼容输出。
+- `crossvoi/probes/occlusion_region.py` + `tools/occlusion_region_profile.py`（只读区域级一致性；`region_summary.json` / npz / png 与 golden 一致）。
 - `tools/_instr_common.py` 已退役（无剩余 import；旧文件可从 git 历史恢复）。
 
 待迁移：§3.2 其余工具（注意力提取/可靠性、区域与行为探针、评估/报告/导出等）。
