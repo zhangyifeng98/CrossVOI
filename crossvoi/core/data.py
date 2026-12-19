@@ -60,6 +60,28 @@ def ensure_key(cache: Dict[str, object], key: str) -> np.ndarray:
     return cache[key]  # type: ignore[return-value]
 
 
+def usable_ligands(
+    protein: int,
+    rows_by_protein: List[np.ndarray],
+    ligand_of_row: np.ndarray,
+    responsive: np.ndarray,
+    selection: str,
+) -> np.ndarray:
+    """Unique ligand indices for one protein under the requested selection."""
+    rows = rows_by_protein[protein]
+    if rows.size == 0:
+        return np.empty(0, dtype=np.int64)
+    ligands = ligand_of_row[rows]
+    if selection == "positive":
+        ligands = ligands[responsive[rows] == 1]
+    elif selection == "negative":
+        ligands = ligands[responsive[rows] == 0]
+    # For 'all' the rows already cover every pair.
+    if ligands.size == 0:
+        return np.empty(0, dtype=np.int64)
+    return np.unique(ligands)
+
+
 def load_labels(cache: Dict[str, object],
                 dataset_path: Optional[str] = None) -> np.ndarray:
     """Per-row binary labels (``Responsive``), from the cache or the dataset CSV."""
