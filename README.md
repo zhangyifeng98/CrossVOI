@@ -273,38 +273,63 @@ python tools/hf_checkpoint.py --repo-id <owner>/<repo> --list
 python tools/hf_checkpoint.py --repo-id <owner>/<repo> \
   --run-name <run_name> --fold 1
 
-# Extraction tools accept hf:// specs directly (run name embedded in the path)
+# Single-checkpoint extraction accepts hf:// specs directly (fold 1 by default;
+# pass --fold <k> to choose another fold)
 python extract_cross_attention.py \
-  --model hf://<owner>/<repo>/<run_name> \
+  --model hf://<owner>/<repo>/<run_name> --fold 1 \
   --feature_cache_path data/dataset_features.npz \
   --output extracted_attention_scores/protein_cross_attention_scores.csv
+
+# Five-fold ensemble evaluation on an external test set
+python tools/eval_independent_test.py \
+  --run_dir hf://<owner>/<repo>/<run_name> \
+  --features <test_features.npz> --csv <test.csv> --out_dir reports/independent_test
+
+# Multi-fold / multi-run probes scan a whole Hub repository via --runs_root
+python tools/extract_multi_attention.py \
+  --runs_root hf://<owner>/<repo> --split random \
+  --feature_cache <features.npz> --out_dir extracted_attention/random
 ```
 
-The published layout is `runs/<run_name>/{fold_*.pt,metrics.json,config.json}`.
-A flat layout with `fold_*.pt` at the repository root is also recognised. Once
-fetched, the local run directory can be passed to any tool exactly like a
-directory written by `train.py` (e.g. `--model models/hf/.../runs/<run_name>`).
-Use `--local-files-only` to work without contacting the Hub.
+The published layout is
+`runs/<run_name>/{fold_*.pt,metrics.json,config.json,folds.json}` (plus
+`oof_preds.csv` / `fold_metrics.csv` when published with
+`--include-predictions`). A flat layout with `fold_*.pt` at the repository root
+is also recognised. Every run directory contains all five CV fold checkpoints:
+single-checkpoint tools default to `fold_1.pt` (`--fold` selects another),
+while five-fold evaluation and multi-fold probes load every `fold_*.pt` and
+require `folds.json` for fold ownership. Once fetched, the local run directory
+can be passed to any tool exactly like a directory written by `train.py` (e.g.
+`--model models/hf/.../runs/<run_name>`). Use `--local-files-only` to work
+without contacting the Hub.
 
-To publish local runs (requires `hf auth login` or `HF_TOKEN`):
+To publish local five-fold CV runs (requires `hf auth login` or `HF_TOKEN`):
 
 ```bash
 # validate, assemble and generate the model card without uploading
 python tools/publish_checkpoints.py \
   --repo-id <owner>/<repo> \
-  --run-dir runs/<run_name> \
-  --dry-run --staging-dir tmp/hf_staging
+  --run-dir ../paper_revision/runs_poolfix/random_cv_seed1_20261026_205533 \
+  --run-dir ../paper_revision/runs_poolfix/seqsim_t70_cv_seed1_20261028_193213 \
+  --run-dir ../paper_revision/runs_poolfix/ligsim_t70_cv_seed1_20261028_193215 \
+  --include-predictions --dry-run --staging-dir tmp/hf_staging_3splits
 
 # upload
 python tools/publish_checkpoints.py \
   --repo-id <owner>/<repo> \
-  --run-dir runs/<run_name> \
-  --commit-message "Add <run_name> checkpoints"
+  --run-dir ../paper_revision/runs_poolfix/random_cv_seed1_20261026_205533 \
+  --run-dir ../paper_revision/runs_poolfix/seqsim_t70_cv_seed1_20261028_193213 \
+  --run-dir ../paper_revision/runs_poolfix/ligsim_t70_cv_seed1_20261028_193215 \
+  --include-predictions \
+  --commit-message "Add seed-1 random / seqsim70 / ligsim70 five-fold checkpoints"
 ```
 
-Each checkpoint is validated against the inferred architecture before upload.
-The generated model card omits metric tables unless `--include-metrics` is
-passed; supply your own card with `--model-card <file.md>`.
+`folds.json` is uploaded by default (disable with `--no-folds-json`);
+`--include-predictions` additionally uploads `oof_preds.csv`, `fold_metrics.csv`
+and `fold_<k>_preds.csv` so `tools/cv_report.py` and the paired-AUC tools also
+work against the Hub package. Each checkpoint is validated against the inferred
+architecture before upload. The generated model card omits metric tables unless
+`--include-metrics` is passed; supply your own card with `--model-card <file.md>`.
 
 ---
 
@@ -532,9 +557,13 @@ caches, checkpoints, logs and generated splits cannot be committed accidentally.
 
 Trained checkpoints are shared through a HuggingFace Hub model repository,
 never through git. `tools/hf_checkpoint.py` fetches a run directory (or
-resolves an `hf://<owner>/<repo>[/<run_name>]` spec) into the local cache;
+resolves an `hf://<owner>/<repo>[/<run_name>]` spec) into the local cache and
+provides `resolve_run_dir` / `resolve_runs_root` / `fold_checkpoints` helpers;
 `tools/publish_checkpoints.py` validates and uploads local run directories
-together with a `config.json`, the original `metrics.json` and a model card.
+together with `config.json`, the original `metrics.json`, `folds.json` and
+(optionally, via `--include-predictions`) OOF prediction CSVs plus a model
+card. The evaluation and multi-fold probe tools accept `hf://` specs directly
+for `--run_dir` and `--runs_root`.
 
 ---
 

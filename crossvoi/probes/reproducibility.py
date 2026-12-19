@@ -264,9 +264,14 @@ def checkpoint_diagnostics(args, by_seed_protein):
             continue
         vocs_for[pid] = np.unique(lig_idx[keep])
 
-    run_dir = os.path.join(args.runs_root, f"sequence_cv_seed{args.split_half_seed}_{args.split_half_run_suffix}")
+    split = getattr(args, "split", "sequence")
+    runs_root = args.runs_root
+    if isinstance(runs_root, str) and runs_root.startswith("hf://"):
+        from crossvoi.core import hf_checkpoint
+        runs_root = str(hf_checkpoint.resolve_runs_root(runs_root))
+    run_dir = os.path.join(runs_root, f"{split}_cv_seed{args.split_half_seed}_{args.split_half_run_suffix}")
     if not os.path.isdir(run_dir):
-        candidates = sorted(glob.glob(os.path.join(args.runs_root, f"sequence_cv_seed{args.split_half_seed}_*")))
+        candidates = sorted(glob.glob(os.path.join(runs_root, f"{split}_cv_seed{args.split_half_seed}_*")))
         candidates = [c for c in candidates if os.path.isdir(c)]
         if not candidates:
             raise SystemExit(f"no run directory for seed {args.split_half_seed} under {args.runs_root!r}")

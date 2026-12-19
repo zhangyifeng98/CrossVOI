@@ -69,7 +69,11 @@ def build_parser():
     gpu.add_argument("--split_half", action="store_true",
                      help="also recompute profiles from checkpoints to measure split-half and "
                           "same-seed/different-fold reliability")
-    gpu.add_argument("--runs_root", default=DEFAULT_RUNS_ROOT)
+    gpu.add_argument("--runs_root", default=DEFAULT_RUNS_ROOT,
+                     help="local runs root, or an hf://<owner>/<repo> Hub spec")
+    gpu.add_argument("--split", default="sequence",
+                     help="split prefix of the run directories, e.g. sequence / random / "
+                          "seqsim_t70 / ligsim_t70")
     gpu.add_argument("--split_half_seed", type=int, default=1,
                      help="which seed's run directory to load checkpoints from")
     gpu.add_argument("--split_half_run_suffix", default="",

@@ -255,38 +255,59 @@ python tools/hf_checkpoint.py --repo-id <owner>/<repo> --list
 python tools/hf_checkpoint.py --repo-id <owner>/<repo> \
   --run-name <run_name> --fold 1
 
-# 抽取工具可直接接受 hf:// 规格（路径中带 run 名）
+# 单 checkpoint 抽取工具可直接接受 hf:// 规格（默认第 1 折，可用 --fold <k> 指定）
 python extract_cross_attention.py \
-  --model hf://<owner>/<repo>/<run_name> \
+  --model hf://<owner>/<repo>/<run_name> --fold 1 \
   --feature_cache_path data/dataset_features.npz \
   --output extracted_attention_scores/protein_cross_attention_scores.csv
+
+# 在外部测试集上做五折集成评估
+python tools/eval_independent_test.py \
+  --run_dir hf://<owner>/<repo>/<run_name> \
+  --features <test_features.npz> --csv <test.csv> --out_dir reports/independent_test
+
+# 多折 / 多 run 探针可通过 --runs_root 直接扫描整个 Hub 仓库
+python tools/extract_multi_attention.py \
+  --runs_root hf://<owner>/<repo> --split random \
+  --feature_cache <features.npz> --out_dir extracted_attention/random
 ```
 
-发布布局为 `runs/<run_name>/{fold_*.pt,metrics.json,config.json}`，也支持
-`fold_*.pt` 直接位于仓库根目录的扁平布局。获取后的本地 run 目录可以像
-`train.py` 写出的目录一样传给任意工具（例如
+发布布局为
+`runs/<run_name>/{fold_*.pt,metrics.json,config.json,folds.json}`（使用
+`--include-predictions` 发布时还包含 `oof_preds.csv` / `fold_metrics.csv`），也
+支持 `fold_*.pt` 直接位于仓库根目录的扁平布局。每个 run 目录包含五折 CV
+checkpoint：单 checkpoint 工具默认用 `fold_1.pt`（`--fold` 可选其他折），五折
+评估与多折探针会加载全部 `fold_*.pt`，并依赖 `folds.json` 确定折归属。获取后的
+本地 run 目录可以像 `train.py` 写出的目录一样传给任意工具（例如
 `--model models/hf/.../runs/<run_name>`）。使用 `--local-files-only` 可在离线
 状态下工作。
 
-发布本地 run（需要 `hf auth login` 或 `HF_TOKEN`）：
+发布本地五折 CV run（需要 `hf auth login` 或 `HF_TOKEN`）：
 
 ```bash
 # 校验、打包并生成 model card，但不上传
 python tools/publish_checkpoints.py \
   --repo-id <owner>/<repo> \
-  --run-dir runs/<run_name> \
-  --dry-run --staging-dir tmp/hf_staging
+  --run-dir ../paper_revision/runs_poolfix/random_cv_seed1_20261026_205533 \
+  --run-dir ../paper_revision/runs_poolfix/seqsim_t70_cv_seed1_20261028_193213 \
+  --run-dir ../paper_revision/runs_poolfix/ligsim_t70_cv_seed1_20261028_193215 \
+  --include-predictions --dry-run --staging-dir tmp/hf_staging_3splits
 
 # 上传
 python tools/publish_checkpoints.py \
   --repo-id <owner>/<repo> \
-  --run-dir runs/<run_name> \
-  --commit-message "Add <run_name> checkpoints"
+  --run-dir ../paper_revision/runs_poolfix/random_cv_seed1_20261026_205533 \
+  --run-dir ../paper_revision/runs_poolfix/seqsim_t70_cv_seed1_20261028_193213 \
+  --run-dir ../paper_revision/runs_poolfix/ligsim_t70_cv_seed1_20261028_193215 \
+  --include-predictions \
+  --commit-message "Add seed-1 random / seqsim70 / ligsim70 five-fold checkpoints"
 ```
 
-每个 checkpoint 在上传前都会按推断出的架构进行校验。生成的 model card 默认不含
-指标表，除非传入 `--include-metrics`；也可用 `--model-card <file.md>` 提供自
-定义卡片。
+`folds.json` 默认上传（可用 `--no-folds-json` 关闭）；`--include-predictions`
+会额外上传 `oof_preds.csv`、`fold_metrics.csv` 与 `fold_<k>_preds.csv`，使
+`tools/cv_report.py` 和配对 AUC 工具也能直接读取 Hub 包。每个 checkpoint 在
+上传前都会按推断出的架构进行校验。生成的 model card 默认不含指标表，除非传入
+`--include-metrics`；也可用 `--model-card <file.md>` 提供自定义卡片。
 
 ---
 
@@ -481,8 +502,11 @@ checkpoint、日志与生成的划分被意外提交。
 
 训练好的 checkpoint 通过 HuggingFace Hub 模型仓库共享，不通过 git。
 `tools/hf_checkpoint.py` 把 run 目录（或 `hf://<owner>/<repo>[/<run_name>]` 规格）
-获取到本地缓存；`tools/publish_checkpoints.py` 校验并上传本地 run 目录，同时附带
-`config.json`、原始 `metrics.json` 与 model card。
+获取到本地缓存，并提供 `resolve_run_dir` / `resolve_runs_root` /
+`fold_checkpoints` 辅助函数；`tools/publish_checkpoints.py` 校验并上传本地 run
+目录，同时附带 `config.json`、原始 `metrics.json`、`folds.json` 与（可选，
+`--include-predictions`）OOF 预测 CSV 及 model card。评估与多折探针工具可直接在
+`--run_dir` 与 `--runs_root` 中使用 `hf://` 规格。
 
 ---
 

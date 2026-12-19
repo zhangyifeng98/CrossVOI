@@ -68,7 +68,7 @@ project/
 | `encoders.py` | 对根目录 `utils.py` 特征提取器的延迟导入桥接。 |
 | `splits.py` | 把 `folds.json` 转换为外部 `idx,dataset` CSV。 |
 | `sequence_split.py`、`ligand_split.py` | 按序列 / 配体相似度聚类的划分构建。 |
-| `hf_checkpoint.py`、`publish_checkpoints.py` | HuggingFace Hub checkpoint 下载 / 校验 / 上传。 |
+| `hf_checkpoint.py`、`publish_checkpoints.py` | HuggingFace Hub checkpoint 下载 / 校验 / 上传；`hf://` run 目录与整仓库 `--runs_root` 解析（`fetch_run`、`fetch_repo`、`resolve_run_dir`、`resolve_runs_root`、`fold_checkpoints`）。 |
 | `model_download.py` | 预下载预训练编码器。 |
 | `feature_smoke.py` | 所有特征提取器的冒烟测试。 |
 | `progress.py` | 无依赖进度条。 |
@@ -153,7 +153,11 @@ runs/<run_name>/                 tools/extract_multi_attention.py
 ```
 
 `runs/<run_name>/metrics.json` 保存架构配置，探针因此可以只凭 checkpoint
-恢复模型而无需额外参数。
+恢复模型而无需额外参数。每个 run 目录包含全部五折 CV checkpoint
+（`fold_1.pt` ... `fold_5.pt`）、`folds.json`（train/val 索引），以及可选的
+`oof_preds.csv` / `fold_metrics.csv`；同样的布局会发布到 HuggingFace Hub，工具
+可直接通过 `--model` / `--run_dir` 使用 `hf://<owner>/<repo>[/<run_name>]`，或
+通过 `--runs_root` 使用 `hf://<owner>/<repo>`。
 
 ---
 

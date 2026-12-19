@@ -217,7 +217,7 @@ of the core schema contract.
 
 | Script | Purpose | Device |
 |---|---|---|
-| `hf_checkpoint.py` | resolve/fetch a run directory from a Hub model repo; library helpers (`parse_hf_spec`, `fetch_run`, `select_checkpoint`) + CLI | CPU |
+| `hf_checkpoint.py` | resolve/fetch a run directory or whole repo from a Hub model repo; library helpers (`parse_hf_spec`, `fetch_run`, `fetch_repo`, `resolve_run_dir`, `resolve_runs_root`, `fold_checkpoints`, `select_checkpoint`) + CLI | CPU |
 | `publish_checkpoints.py` | validate local run directories, generate `config.json`/model card, upload to a Hub model repo | CPU |
 
 Published repository layout:
@@ -226,10 +226,20 @@ Published repository layout:
 runs/<run_name>/
   config.json     # normalized arch / model_hparams / encoders / threshold / split
   metrics.json    # original training metrics (or a minimal synthesised one)
-  fold_<k>.pt     # state_dict checkpoints
+  fold_<k>.pt     # state_dict checkpoints (fold_1.pt ... fold_5.pt)
+  folds.json      # CV train/val row indices (default; disable with --no-folds-json)
+  oof_preds.csv   # optional, uploaded with --include-predictions
+  fold_metrics.csv
+  fold_<k>_preds.csv
 ```
 
-`--model` in `attention_extraction.py` (and therefore
+Each run directory holds all five CV fold checkpoints. Single-checkpoint
+consumers default to `fold_1.pt` and accept `--fold <k>`; five-fold evaluation
+(`eval_independent_test.py --run_dir hf://...`) and multi-fold probes
+(`extract_multi_attention.py`, `ligand_swap_probe.py`, `occlusion_attribution.py`
+with `--runs_root hf://<owner>/<repo> --split <split>`) load every `fold_*.pt`
+and need `folds.json`. `cv_report.py` also accepts `--runs_root hf://<owner>/<repo>`
+and `--run_dir hf://...`. `--model` in `attention_extraction.py` (and therefore
 `extract_self_attention.py` / `extract_cross_attention.py`) accepts
 `hf://<owner>/<repo>[/<run_name>]`. Downloaded files are cached under
 `models/hf/<owner>__<repo>/` (override with `--cache-root` or
@@ -237,5 +247,7 @@ runs/<run_name>/
 
 To publish, dry-run first (`--dry-run --staging-dir tmp/hf_staging`) to
 validate the weights and inspect the model card, then rerun without
-`--dry-run` and with a Hub token (`hf auth login` or `HF_TOKEN`). Metric tables
-are omitted from the generated card unless `--include-metrics` is given.
+`--dry-run` and with a Hub token (`hf auth login` or `HF_TOKEN`). Use
+`--include-predictions` when publishing complete five-fold CV splits so the CV
+report and paired-AUC tools work against the Hub package. Metric tables are
+omitted from the generated card unless `--include-metrics` is given.

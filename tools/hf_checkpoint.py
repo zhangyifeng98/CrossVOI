@@ -23,7 +23,9 @@ from crossvoi.core.hf_checkpoint import (  # noqa: E402,F401
     _resolve_path_in_repo,
     build_parser,
     default_cache_root,
+    fetch_repo,
     fetch_run,
+    fold_checkpoints,
     is_hf_spec,
     list_runs,
     main as _main,
@@ -31,6 +33,8 @@ from crossvoi.core.hf_checkpoint import (  # noqa: E402,F401
     project_dir,
     repo_slug,
     resolve_checkpoint,
+    resolve_run_dir,
+    resolve_runs_root,
     select_checkpoint,
 )
 

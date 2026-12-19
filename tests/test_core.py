@@ -136,11 +136,13 @@ def test_p3_library_helpers():
     config_json = pub.build_config_json(
         "run_toy",
         {"config": {"protein_model": "esm2", "ligand_model": "morgan",
-                    "threshold": 0.5, "seed": 1}},
+                    "threshold": 0.5, "seed": 1, "split_strategy": "idx",
+                    "idx_split_dir": "splits/seqsim_t07_seed1"}},
         hparams,
         ["fold_1.pt"],
     )
     assert config_json["format"] == "crossvoi-checkpoint-v1"
+    assert config_json["split"]["split_dir"] == "splits/seqsim_t07_seed1"
     minimal = pub.build_minimal_metrics("run_toy", config_json)
     assert minimal["run_name"] == "run_toy"
     card = pub.build_model_card(
@@ -149,7 +151,80 @@ def test_p3_library_helpers():
           "metrics": {"final_metrics": {"roc_auc": 0.8}}}],
         include_metrics=True,
     )
-    assert "run_toy" in card and "ROC AUC" in card
+    assert "run_toy" in card and "ROC AUC" in card and "Split" in card
+
+    # fold_checkpoints sorting and stage_run metadata flags
+    import json
+    import tempfile
+    from crossvoi.core.model import ProteinLigandInteractionModel
+
+    with tempfile.TemporaryDirectory() as tmp:
+        run_dir = Path(tmp) / "random_cv_seed1_demo"
+        stage_dir = Path(tmp) / "staging"
+        run_dir.mkdir(parents=True)
+        arch = {
+            "hidden_dim": 8, "protein_self_attn_layers": 1,
+            "ligand_self_attn_layers": 1, "cross_attn_layers": 1,
+            "num_heads": 2, "fc_hidden_dims": [16], "dropout_rate": 0.0,
+            "max_protein_len": 32, "max_ligand_len": 16,
+        }
+        model = ProteinLigandInteractionModel(
+            protein_embed_dim=4, ligand_embed_dim=3, pooling="masked_mean", **arch
+        )
+        for fold in (2, 1):
+            torch.save(model.state_dict(), run_dir / f"fold_{fold}.pt")
+        (run_dir / "folds.json").write_text(json.dumps({
+            "fold_1": {"train": [0], "val": [1]},
+            "fold_2": {"train": [1], "val": [0]},
+        }), encoding="utf-8")
+        (run_dir / "oof_preds.csv").write_text(
+            "fold,idx,label,prob\n1,0,1,0.9\n", encoding="utf-8")
+        (run_dir / "fold_metrics.csv").write_text("fold,roc_auc\n1,0.8\n", encoding="utf-8")
+        (run_dir / "metrics.json").write_text(json.dumps({
+            "run_name": run_dir.name,
+            "config": {"split_strategy": "random", "seed": 1, "n_splits": 2,
+                       "threshold": 0.5, "protein_model": "esm2",
+                       "ligand_model": "morgan", **arch},
+            "model_hparams": {**arch, "protein_embed_dim": 4,
+                              "ligand_embed_dim": 3, "pooling": "masked_mean"},
+            "final_metrics": {"roc_auc": 0.8},
+        }), encoding="utf-8")
+        assert [p.name for p in hf_checkpoint.fold_checkpoints(run_dir)] == [
+            "fold_1.pt", "fold_2.pt"]
+        no_meta = pub.stage_run(
+            run_dir, stage_dir / "a", include_folds_json=False, include_predictions=False)
+        assert not no_meta["has_folds_json"] and not no_meta["has_predictions"]
+        with_meta = pub.stage_run(
+            run_dir, stage_dir / "b", include_folds_json=True, include_predictions=True)
+        staged = stage_dir / "b" / "runs" / run_dir.name
+        assert with_meta["has_folds_json"] and with_meta["has_predictions"]
+        assert (staged / "folds.json").is_file()
+        assert (staged / "oof_preds.csv").is_file()
+        assert (staged / "fold_metrics.csv").is_file()
+        assert with_meta["config_json"]["split"]["seed"] == 1
+
+        # resolve_checkpoint: run-name precedence and conflict detection
+        original_fetch = hf_checkpoint.fetch_run
+        calls = {}
+
+        def _fake_fetch(repo_id, run_name=None, **kwargs):
+            calls["repo_id"] = repo_id
+            calls["run_name"] = run_name
+            return run_dir
+
+        hf_checkpoint.fetch_run = _fake_fetch
+        try:
+            hf_checkpoint.resolve_checkpoint("hf://owner/repo", run_dir="run_a")
+            assert calls == {"repo_id": "owner/repo", "run_name": "run_a"}
+            hf_checkpoint.resolve_checkpoint("hf://owner/repo/run_a", run_dir="run_a")
+            assert calls == {"repo_id": "owner/repo", "run_name": "run_a"}
+            try:
+                hf_checkpoint.resolve_checkpoint("hf://owner/repo/run_a", run_dir="run_b")
+                raise AssertionError("expected ValueError for conflicting run names")
+            except ValueError:
+                pass
+        finally:
+            hf_checkpoint.fetch_run = original_fetch
 
     # regional statistics helpers
     rng = np.random.default_rng(1)

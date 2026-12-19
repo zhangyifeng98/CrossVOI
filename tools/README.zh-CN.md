@@ -201,7 +201,7 @@ python tools/regional_statistics.py --prefix extracted_attention
 
 | 脚本 | 用途 | 设备 |
 |---|---|---|
-| `hf_checkpoint.py` | 从 Hub 模型仓库解析 / 获取 run 目录；库函数（`parse_hf_spec`、`fetch_run`、`select_checkpoint`）+ CLI | CPU |
+| `hf_checkpoint.py` | 从 Hub 模型仓库解析 / 获取 run 目录或整个仓库；库函数（`parse_hf_spec`、`fetch_run`、`fetch_repo`、`resolve_run_dir`、`resolve_runs_root`、`fold_checkpoints`、`select_checkpoint`）+ CLI | CPU |
 | `publish_checkpoints.py` | 校验本地 run 目录，生成 `config.json`/model card，上传至 Hub 模型仓库 | CPU |
 
 已发布仓库的布局：
@@ -210,9 +210,20 @@ python tools/regional_statistics.py --prefix extracted_attention
 runs/<run_name>/
   config.json     # 归一化后的 arch / model_hparams / encoders / threshold / split
   metrics.json    # 原始训练指标（或最小合成的版本）
-  fold_<k>.pt     # state_dict checkpoint
+  fold_<k>.pt     # state_dict checkpoint（fold_1.pt ... fold_5.pt）
+  folds.json      # CV train/val 行索引（默认上传；可用 --no-folds-json 关闭）
+  oof_preds.csv   # 可选，--include-predictions 时上传
+  fold_metrics.csv
+  fold_<k>_preds.csv
 ```
 
+每个 run 目录包含全部五折 CV checkpoint。单 checkpoint 工具默认使用
+`fold_1.pt`，可用 `--fold <k>` 指定；五折评估
+（`eval_independent_test.py --run_dir hf://...`）与多折探针
+（`extract_multi_attention.py`、`ligand_swap_probe.py`、
+`occlusion_attribution.py` 的 `--runs_root hf://<owner>/<repo> --split <split>`）
+会加载全部 `fold_*.pt`，并依赖 `folds.json`。`cv_report.py` 同样接受
+`--runs_root hf://<owner>/<repo>` 与 `--run_dir hf://...`。
 `attention_extraction.py` 中的 `--model`（以及
 `extract_self_attention.py` / `extract_cross_attention.py`）接受
 `hf://<owner>/<repo>[/<run_name>]`。下载文件默认缓存于
@@ -221,4 +232,5 @@ runs/<run_name>/
 
 发布时先 dry-run（`--dry-run --staging-dir tmp/hf_staging`）校验权重并检查
 model card，再去掉 `--dry-run` 并携带 Hub token（`hf auth login` 或 `HF_TOKEN`）
-重跑。除非传入 `--include-metrics`，生成的卡片不含指标表。
+重跑。发布完整五折 CV 划分时建议加 `--include-predictions`，这样 CV 报告与配对
+AUC 工具也能直接读取 Hub 包。除非传入 `--include-metrics`，生成的卡片不含指标表。

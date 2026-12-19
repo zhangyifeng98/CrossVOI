@@ -12,8 +12,14 @@ the rest of the framework can consume.
 WHAT IT DOES
 ------------
 * Resolves ``hf://<owner>/<repo>[/<run_name>]`` (or a repo id plus ``--run-name``)
-  into a local run directory holding ``fold_<k>.pt``, ``metrics.json`` and
-  ``config.json``.
+  into a local run directory holding the five ``fold_<k>.pt`` checkpoints,
+  ``metrics.json``, ``config.json`` and (when published) ``folds.json`` /
+  ``oof_preds.csv``.
+* Exposes run-level helpers for multi-fold tools: ``fetch_run`` /
+  ``resolve_run_dir`` for one run directory, ``fetch_repo`` /
+  ``resolve_runs_root`` for a whole repository (used by ``--runs_root hf://...``
+  in the multi-fold probes), ``fold_checkpoints`` to list all folds, and
+  ``select_checkpoint`` to pick a single fold.
 * Stores downloads under ``<project_root>/models/hf/<owner>__<repo>/`` by
   default (override with ``--cache-root`` or ``CROSSVOI_HF_CACHE``), preserving
   the repository-relative paths.
@@ -26,10 +32,16 @@ LIBRARY USE
 -----------
 The module is importable from the extraction tools and from your own scripts::
 
-    from hf_checkpoint import is_hf_spec, fetch_run, select_checkpoint
+    from hf_checkpoint import (
+        is_hf_spec, fetch_run, fetch_repo, fold_checkpoints, select_checkpoint,
+    )
 
     run_dir = fetch_run("owner/CrossVOI", run_name="random_cv_seed1")
+    folds = fold_checkpoints(run_dir)          # all five fold_*.pt files
     checkpoint, run_dir = select_checkpoint(run_dir, fold=1)
+
+    # Whole repository for multi-run tools (returns the local ``runs/`` root):
+    runs_root = fetch_repo("owner/CrossVOI") / "runs"
 
 ``attention_extraction.resolve_checkpoint`` accepts ``hf://...`` directly, so
 ``extract_cross_attention.py --model hf://owner/CrossVOI/<run_name>`` works
@@ -235,6 +247,21 @@ def _resolve_path_in_repo(
 # ---------------------------------------------------------------------------
 # Checkpoint selection
 # ---------------------------------------------------------------------------
+def fold_checkpoints(run_dir) -> List[Path]:
+    """Return the ``fold_<k>.pt`` checkpoints of a run directory, sorted by fold.
+
+    This is the multi-fold counterpart of :func:`select_checkpoint`: five-fold
+    evaluation and multi-fold probes load every entry of this list.
+    """
+    run_dir = Path(run_dir)
+    if run_dir.is_file():
+        run_dir = run_dir.parent
+    return sorted(
+        run_dir.glob("fold_*.pt"),
+        key=lambda p: int(_FOLD_RE.match(p.name).group(1)) if _FOLD_RE.match(p.name) else 10**9,
+    )
+
+
 def select_checkpoint(run_dir: Path, fold: Optional[int] = None) -> Tuple[Path, Path]:
     """Pick a checkpoint inside a run directory, mirroring the local convention.
 
@@ -250,16 +277,13 @@ def select_checkpoint(run_dir: Path, fold: Optional[int] = None) -> Tuple[Path, 
     if fold is not None:
         fold_path = run_dir / f"fold_{fold}.pt"
         if not fold_path.exists():
-            available = sorted(p.name for p in run_dir.glob("fold_*.pt"))
+            available = [p.name for p in fold_checkpoints(run_dir)]
             raise FileNotFoundError(
                 f"Requested fold checkpoint not found: {fold_path}. Available: {available}."
             )
         return fold_path, run_dir
 
-    fold_files = sorted(
-        run_dir.glob("fold_*.pt"),
-        key=lambda p: int(_FOLD_RE.match(p.name).group(1)) if _FOLD_RE.match(p.name) else 10**9,
-    )
+    fold_files = fold_checkpoints(run_dir)
     if fold_files:
         return fold_files[0], run_dir
 
@@ -322,6 +346,112 @@ def fetch_run(
     return run_dir
 
 
+def fetch_repo(
+    repo_id: str,
+    revision: Optional[str] = None,
+    cache_root: Optional[str] = None,
+    token: Optional[str] = None,
+    local_files_only: bool = False,
+    force_download: bool = False,
+    allow_patterns: Optional[List[str]] = None,
+) -> Path:
+    """Download (or reuse) an entire Hub model repository in the local cache.
+
+    Returns the local repository directory, preserving the
+    ``runs/<run_name>/`` layout. Use this for multi-run / multi-fold analyses
+    that need every published run (for example ``--runs_root hf://owner/repo``
+    in the multi-fold probes).
+    """
+    from huggingface_hub import snapshot_download
+
+    root = Path(cache_root).expanduser() if cache_root else default_cache_root()
+    local_repo_dir = root / repo_slug(repo_id)
+    snapshot_download(
+        repo_id=repo_id,
+        repo_type="model",
+        revision=revision,
+        local_dir=str(local_repo_dir),
+        allow_patterns=allow_patterns,
+        token=token,
+        local_files_only=local_files_only,
+        force_download=force_download,
+    )
+    if not local_repo_dir.exists():
+        raise FileNotFoundError(
+            f"Download finished but repository directory is missing: {local_repo_dir}"
+        )
+    return local_repo_dir
+
+
+def resolve_run_dir(
+    run_dir,
+    run_name: Optional[str] = None,
+    revision: Optional[str] = None,
+    cache_root: Optional[str] = None,
+    token: Optional[str] = None,
+    local_files_only: bool = False,
+    force_download: bool = False,
+) -> Path:
+    """Resolve a local run directory or an ``hf://<owner>/<repo>[/<run_name>]`` spec.
+
+    For Hub specs the entire run directory (all ``fold_*.pt`` files plus
+    ``metrics.json`` and optional ``folds.json`` / ``oof_preds.csv``) is
+    downloaded into the local cache and its path is returned. Local paths are
+    returned unchanged.
+    """
+    if is_hf_spec(run_dir):
+        repo_id, spec_run_name = parse_hf_spec(str(run_dir))
+        if run_name and spec_run_name and run_name != spec_run_name:
+            raise ValueError(
+                f"Conflicting run names: spec has {spec_run_name!r}, run_name has {run_name!r}."
+            )
+        return fetch_run(
+            repo_id,
+            run_name=run_name or spec_run_name,
+            revision=revision,
+            cache_root=cache_root,
+            token=token,
+            local_files_only=local_files_only,
+            force_download=force_download,
+        )
+    path = Path(run_dir).expanduser()
+    if not path.exists():
+        raise FileNotFoundError(f"Run directory not found: {path}")
+    return path
+
+
+def resolve_runs_root(
+    runs_root,
+    revision: Optional[str] = None,
+    cache_root: Optional[str] = None,
+    token: Optional[str] = None,
+    local_files_only: bool = False,
+    force_download: bool = False,
+) -> Path:
+    """Resolve a local runs root or ``hf://<owner>/<repo>`` to a local directory.
+
+    The runs root is the directory whose children are ``<split>_cv_seed*`` run
+    directories. For a Hub repository the whole repository is downloaded and
+    the local ``runs/`` subdirectory is returned (falling back to the
+    repository root for the flat single-run layout). Local paths are returned
+    as :class:`~pathlib.Path` unchanged.
+    """
+    if is_hf_spec(runs_root):
+        repo_id, _ = parse_hf_spec(str(runs_root))
+        local_repo_dir = fetch_repo(
+            repo_id,
+            revision=revision,
+            cache_root=cache_root,
+            token=token,
+            local_files_only=local_files_only,
+            force_download=force_download,
+            allow_patterns=["runs/**", "README.md", "*.json"],
+        )
+        runs_dir = local_repo_dir / "runs"
+        return runs_dir if runs_dir.is_dir() else local_repo_dir
+    return Path(runs_root).expanduser()
+
+
 def resolve_checkpoint(
     model_arg: str,
     run_dir: Optional[str] = None,
@@ -333,19 +463,23 @@ def resolve_checkpoint(
 ) -> Tuple[Path, Path]:
     """Resolve ``hf://...`` (or a repo id) to ``(checkpoint_path, run_dir)``.
 
-    ``model_arg`` must be a ``hf://`` spec; pass a repo id via ``run_dir`` when
-    you only have the id on hand (``hf://`` is prepended automatically if the
-    first segment looks like an owner and the value has exactly one ``/``).
+    ``model_arg`` is usually a ``hf://`` spec; pass a bare repo id to use the
+    repo id form, optionally with ``run_dir`` holding the run name. When the
+    spec already contains a run name and ``run_dir`` names a different run, a
+    ``ValueError`` is raised.
     """
     if is_hf_spec(model_arg):
         repo_id, uri_run_name = parse_hf_spec(model_arg)
+        if run_dir and not is_hf_spec(run_dir):
+            if uri_run_name and uri_run_name != run_dir:
+                raise ValueError(
+                    f"Conflicting run names: spec has {uri_run_name!r}, "
+                    f"run_dir has {run_dir!r}."
+                )
+            uri_run_name = uri_run_name or run_dir
     else:
         repo_id = model_arg
-        uri_run_name = None
-
-    if run_dir and not is_hf_spec(model_arg):
-        # Allow `--model owner/repo --run_dir <run_name>` for convenience.
-        uri_run_name = run_dir
+        uri_run_name = run_dir if (run_dir and not is_hf_spec(run_dir)) else None
 
     fetched = fetch_run(
         repo_id,

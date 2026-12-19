@@ -39,7 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--csv", required=True,
                         help="the normalized test CSV (idx / OR / Sequence / SMILES / Responsive)")
     parser.add_argument("--run_dir", required=True,
-                        help="a runs_poolfix/<run> directory holding fold_*.pt and metrics.json")
+                        help="a run directory holding fold_*.pt and metrics.json, or an "
+                             "hf://<owner>/<repo>[/<run_name>] Hub spec")
     parser.add_argument("--reference_csv", default=None,
                         help="training CSV used to flag pairs the model may already have seen")
     parser.add_argument("--threshold", type=float, default=None,

@@ -19,14 +19,23 @@ WHAT IT UPLOADS
 For each run directory::
 
     runs/<run_name>/
-        fold_<k>.pt      # state_dict checkpoints written by train.py
+        fold_<k>.pt      # state_dict checkpoints written by train.py (one per CV fold)
         best_model.pt    # (if present)
         metrics.json     # original training metrics, or a minimal synthesised one
         config.json      # normalised metadata: arch, hparams, encoders, threshold
+        folds.json       # CV train/val row indices (when present; disable with
+                         # --no-folds-json)
+
+With ``--include-predictions`` the run's ``oof_preds.csv``, ``fold_metrics.csv``
+and ``fold_<k>_preds.csv`` are uploaded too, so the CV report and paired-AUC
+tools can run directly against the Hub package. Passing ``--include-predictions``
+is recommended when publishing a complete five-fold CV split, because the
+multi-fold probes need ``folds.json`` and the report tools need
+``oof_preds.csv``.
 
 Plus a repository-level ``README.md`` model card (unless ``--no-model-card`` or a
-custom ``--model-card`` is supplied). Prediction CSVs, split files and raw data
-are intentionally not uploaded.
+custom ``--model-card`` is supplied). Raw data, feature caches, pretrained
+encoder weights and split CSV files are intentionally not uploaded.
 
 USAGE
 -----
@@ -35,6 +44,9 @@ Dry run first (writes the staging tree and validates weights, no network)::
     python tools/publish_checkpoints.py \\
         --repo-id <owner>/<repo> \\
         --run-dir runs/random_cv_seed1_20261026_205533 \\
+        --run-dir runs/seqsim_t70_cv_seed1_20261028_193213 \\
+        --run-dir runs/ligsim_t70_cv_seed1_20261028_193215 \\
+        --include-predictions \\
         --dry-run --staging-dir tmp/hf_staging
 
 Then upload (requires ``hf auth login`` or ``HF_TOKEN``)::
@@ -42,7 +54,10 @@ Then upload (requires ``hf auth login`` or ``HF_TOKEN``)::
     python tools/publish_checkpoints.py \\
         --repo-id <owner>/<repo> \\
         --run-dir runs/random_cv_seed1_20261026_205533 \\
-        --commit-message "Add seed-1 random-split checkpoints"
+        --run-dir runs/seqsim_t70_cv_seed1_20261028_193213 \\
+        --run-dir runs/ligsim_t70_cv_seed1_20261028_193215 \\
+        --include-predictions \\
+        --commit-message "Add seed-1 random / seqsim70 / ligsim70 five-fold checkpoints"
 
 Pass ``--run-dir`` several times to publish multiple runs in one commit. Note
 that a second invocation replaces the auto-generated model card with one that
@@ -283,6 +298,8 @@ def build_config_json(
         "decision_threshold": config.get("threshold"),
         "split": {
             "strategy": config.get("split_strategy"),
+            "split_dir": config.get("idx_split_dir"),
+            "split_file": config.get("idx_split_file"),
             "seed": config.get("seed"),
             "n_splits": config.get("n_splits"),
             "cross_validation": config.get("cross_validation"),
@@ -341,8 +358,8 @@ def build_model_card(
         "",
         "This repository contains **weights and run metadata only**. The code,",
         "feature-extraction pipeline and interpretability toolkit live in the CrossVOI",
-        "code repository. Raw data, feature caches and pretrained encoder weights are",
-        "not redistributed here.",
+        "code repository. Raw data, feature caches, split CSV files and pretrained",
+        "encoder weights are not redistributed here.",
         "",
         "## Repository layout",
         "",
@@ -351,12 +368,14 @@ def build_model_card(
         "  config.json     # normalized metadata: architecture, encoders, threshold, split",
         "  metrics.json    # training metrics and run config (written by train.py)",
         "  fold_1.pt ...   # state_dict checkpoints (one per CV fold)",
+        "  folds.json      # CV train/val row indices (included when available)",
+        "  oof_preds.csv   # OOF predictions (when published with --include-predictions)",
         "```",
         "",
         "## Available runs",
         "",
-        "| Run | Checkpoints | Protein encoder | Ligand encoder | Hidden dim | Threshold |",
-        "|---|---|---|---|---|---|",
+        "| Run | Split | Checkpoints | Protein encoder | Ligand encoder | Hidden dim | Threshold |",
+        "|---|---|---|---|---|---|---|",
     ]
 
     for entry in entries:
@@ -367,9 +386,16 @@ def build_model_card(
         threshold = config_json.get("decision_threshold")
         threshold_text = f"{threshold:.3g}" if isinstance(threshold, (int, float)) else "-"
         checkpoints = ", ".join(config_json.get("checkpoints", []))
+        split = config_json.get("split") or {}
+        split_parts = [str(split.get("strategy") or "-")]
+        if split.get("split_dir"):
+            split_parts.append(str(split["split_dir"]).rstrip("/").split("/")[-1])
+        if split.get("seed") is not None:
+            split_parts.append(f"seed={split['seed']}")
+        split_text = " / ".join(split_parts)
         lines.append(
-            f"| `{entry['run_name']}` | {checkpoints} | {protein_enc} | {ligand_enc} | "
-            f"{config_json['arch']['hidden_dim']} | {threshold_text} |"
+            f"| `{entry['run_name']}` | {split_text} | {checkpoints} | {protein_enc} | "
+            f"{ligand_enc} | {config_json['arch']['hidden_dim']} | {threshold_text} |"
         )
 
     metric_rows = [
@@ -414,34 +440,61 @@ def build_model_card(
         "",
         "## Loading",
         "",
+        "Each run directory holds all five CV fold checkpoints. Any tool that",
+        "accepts a run directory can read them; single-checkpoint tools default to",
+        "`fold_1.pt` and accept `--fold <k>`, while the five-fold tools average or",
+        "shard all `fold_*.pt` files.",
+        "",
         "### With the CrossVOI tooling",
         "",
         "```bash",
-        "# Resolve (and cache) one checkpoint from this repository",
+        "# List the published runs",
+        f"python tools/hf_checkpoint.py --repo-id {repo_id} --list",
+        "",
+        "# Download (and cache) one run directory; prints its local path and one fold",
         f"python tools/hf_checkpoint.py --repo-id {repo_id} --run-name <run_name> --fold 1",
         "",
-        "# Extraction scripts accept hf:// specs directly",
+        "# Single-checkpoint extraction accepts hf:// specs directly (fold 1 by default)",
         "python extract_cross_attention.py \\",
-        f"  --model hf://{repo_id}/<run_name> \\",
+        f"  --model hf://{repo_id}/<run_name> --fold 2 \\",
         "  --feature_cache_path <features.npz> \\",
         "  --output <cross_attention.csv>",
+        "",
+        "# Five-fold ensemble evaluation on an external test set",
+        "python tools/eval_independent_test.py \\",
+        f"  --run_dir hf://{repo_id}/<run_name> \\",
+        "  --features <test_features.npz> --csv <test.csv> --out_dir reports/independent_test",
+        "",
+        "# Multi-fold / multi-run probes accept a Hub repository as --runs_root",
+        "python tools/extract_multi_attention.py \\",
+        f"  --runs_root hf://{repo_id} --split random \\",
+        "  --feature_cache <features.npz> --out_dir extracted_attention/random",
         "```",
         "",
         "### Directly with PyTorch",
         "",
         "```python",
         "# tools/hf_checkpoint.py must be importable (e.g. PYTHONPATH=project:project/tools)",
-        "from hf_checkpoint import fetch_run",
+        "from hf_checkpoint import fetch_run, fold_checkpoints, select_checkpoint",
         "",
         "run_dir = fetch_run(",
         f'    "{repo_id}",',
         '    run_name="<run_name>",',
         ")",
+        "folds = fold_checkpoints(run_dir)   # [fold_1.pt, ..., fold_5.pt]",
+        "checkpoint, run_dir = select_checkpoint(run_dir, fold=1)",
         "",
-        "# The run directory contains fold_<k>.pt plus config.json / metrics.json.",
         "# attention_extraction.load_run_config / build_arch_config / load_model",
         "# rebuild the architecture from metrics.json and load the weights.",
         "```",
+        "",
+        "### CV metadata",
+        "",
+        "`folds.json` records the train/validation row indices for each fold and is",
+        "required by the multi-fold probes. `oof_preds.csv` and `fold_metrics.csv`",
+        "are included when the uploader was run with `--include-predictions`, which",
+        "enables `tools/cv_report.py` and the paired-AUC tools to run against the",
+        "Hub package.",
         "",
         "## Feature requirements",
         "",
@@ -464,7 +517,12 @@ def build_model_card(
 # ---------------------------------------------------------------------------
 # Staging
 # ---------------------------------------------------------------------------
-def stage_run(run_dir: Path, staging_root: Path) -> Dict[str, object]:
+def stage_run(
+    run_dir: Path,
+    staging_root: Path,
+    include_folds_json: bool = True,
+    include_predictions: bool = False,
+) -> Dict[str, object]:
     """Copy and validate one run directory into the staging tree."""
     if not run_dir.is_dir():
         raise FileNotFoundError(f"Run directory not found: {run_dir}")
@@ -514,11 +572,38 @@ def stage_run(run_dir: Path, staging_root: Path) -> Dict[str, object]:
             json.dumps(minimal, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
 
+    extra_files: List[str] = []
+    folds_path = run_dir / "folds.json"
+    if include_folds_json and folds_path.is_file():
+        shutil.copy2(folds_path, target_dir / "folds.json")
+        extra_files.append("folds.json")
+    elif include_folds_json:
+        _log(f"[warn] {run_dir} has no folds.json; multi-fold probes will not find split indices.")
+    if include_predictions:
+        candidates = []
+        for fixed in ("oof_preds.csv", "fold_metrics.csv"):
+            path = run_dir / fixed
+            if path.is_file():
+                candidates.append(path)
+        candidates.extend(
+            path
+            for path in sorted(run_dir.glob("fold_*_preds.csv"))
+            if path.is_file()
+        )
+        for path in candidates:
+            shutil.copy2(path, target_dir / path.name)
+            extra_files.append(path.name)
+    if extra_files:
+        _log(f"[stage] {run_name}: metadata {', '.join(extra_files)}")
+
     return {
         "run_name": run_name,
         "run_dir": run_dir,
         "config_json": config_json,
         "metrics": metrics,
+        "extra_files": extra_files,
+        "has_folds_json": "folds.json" in extra_files,
+        "has_predictions": "oof_preds.csv" in extra_files,
     }
 
 
@@ -580,6 +665,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Include the run's final/std metrics table in the generated model card.",
     )
     parser.add_argument(
+        "--include-predictions",
+        action="store_true",
+        help=(
+            "Also upload oof_preds.csv, fold_metrics.csv and fold_<k>_preds.csv "
+            "when present (needed by cv_report and paired-AUC tools)."
+        ),
+    )
+    parser.add_argument(
+        "--no-folds-json",
+        action="store_true",
+        help="Do not upload folds.json (CV train/val row indices) even when present.",
+    )
+    parser.add_argument(
         "--staging-dir",
         type=str,
         default=None,
@@ -611,7 +709,14 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     entries: List[Dict[str, object]] = []
     for run_dir in run_dirs:
-        entries.append(stage_run(run_dir, staging_root))
+        entries.append(
+            stage_run(
+                run_dir,
+                staging_root,
+                include_folds_json=not args.no_folds_json,
+                include_predictions=args.include_predictions,
+            )
+        )
 
     run_names = [entry["run_name"] for entry in entries]
     if len(set(run_names)) != len(run_names):

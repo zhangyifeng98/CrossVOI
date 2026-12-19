@@ -71,7 +71,7 @@ project/
 | `encoders.py` | Lazy bridge to the root `utils.py` feature extractors. |
 | `splits.py` | Convert `folds.json` into external `idx,dataset` CSV files. |
 | `sequence_split.py`, `ligand_split.py` | Sequence-/ligand-similarity-clustered split builders. |
-| `hf_checkpoint.py`, `publish_checkpoints.py` | HuggingFace Hub checkpoint download / validation / upload. |
+| `hf_checkpoint.py`, `publish_checkpoints.py` | HuggingFace Hub checkpoint download / validation / upload; `hf://` run directories and whole-repo `--runs_root` resolution (`fetch_run`, `fetch_repo`, `resolve_run_dir`, `resolve_runs_root`, `fold_checkpoints`). |
 | `model_download.py` | Pre-fetch the pretrained encoders. |
 | `feature_smoke.py` | Smoke test for every feature extractor. |
 | `progress.py` | Dependency-free progress bar. |
@@ -161,7 +161,12 @@ runs/<run_name>/                 tools/extract_multi_attention.py
 ```
 
 `runs/<run_name>/metrics.json` stores the architecture configuration, so probes
-can reconstruct the model from a checkpoint without extra arguments.
+can reconstruct the model from a checkpoint without extra arguments. A run
+directory holds all five CV fold checkpoints (`fold_1.pt` ... `fold_5.pt`),
+`folds.json` (train/val indices), and optionally `oof_preds.csv` /
+`fold_metrics.csv`; the same layout is published to the HuggingFace Hub and can
+be passed to tools directly as `hf://<owner>/<repo>[/<run_name>]` (`--model`,
+`--run_dir`) or `hf://<owner>/<repo>` (`--runs_root`).
 
 ---
 

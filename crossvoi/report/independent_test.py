@@ -91,7 +91,11 @@ def run(
     """Evaluate one CV run on an external dataset and write the reports."""
     compute_metrics = classification_metrics
 
-    run_path = Path(run_dir)
+    if isinstance(run_dir, str) and run_dir.startswith("hf://"):
+        from crossvoi.core import hf_checkpoint
+        run_path = hf_checkpoint.resolve_run_dir(run_dir)
+    else:
+        run_path = Path(run_dir)
     run_metrics = json.loads((run_path / "metrics.json").read_text(encoding="utf-8"))
     hparams = run_metrics["model_hparams"]
     threshold = float(threshold if threshold is not None

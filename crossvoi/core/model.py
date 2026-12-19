@@ -231,7 +231,15 @@ def load_model(checkpoint_path: Path, arch: Dict[str, object],
 # ---------------------------------------------------------------------------
 def discover_runs(runs_root: str, split: str,
                   pattern: Optional[str] = None) -> List[Tuple[int, Path]]:
-    """Find the CV run directories, sorted by seed."""
+    """Find the CV run directories, sorted by seed.
+
+    ``runs_root`` may be a local directory or a HuggingFace spec
+    ``hf://<owner>/<repo>``; the latter is downloaded into the local HF cache
+    and its ``runs/`` folder is used as the search root.
+    """
+    if isinstance(runs_root, (str, Path)) and str(runs_root).startswith("hf://"):
+        from crossvoi.core import hf_checkpoint
+        runs_root = str(hf_checkpoint.resolve_runs_root(str(runs_root)))
     glob = pattern or f"{split}_cv_seed*"
     runs: List[Tuple[int, Path]] = []
     for directory in sorted(Path(runs_root).glob(glob)):

@@ -804,7 +804,11 @@ def _markdown_group_diag(group_diag: dict) -> str:
 # CLI
 # --------------------------------------------------------------------------- #
 def discover_run_dirs(root: str):
-    root_path = Path(root)
+    if isinstance(root, str) and root.startswith("hf://"):
+        from crossvoi.core import hf_checkpoint
+        root_path = hf_checkpoint.resolve_runs_root(root)
+    else:
+        root_path = Path(root)
     if not root_path.exists():
         return []
     found = []
@@ -829,7 +833,10 @@ def collect_run_dirs(args):
             log(f"[warn] no run directories with OOF predictions under {args.runs_root}")
         dirs.extend(discovered)
     for path in (args.run_dir or []):
-        if any(ch in path for ch in "*?["):
+        if path.startswith("hf://"):
+            from crossvoi.core import hf_checkpoint
+            dirs.append(str(hf_checkpoint.resolve_run_dir(path)))
+        elif any(ch in path for ch in "*?["):
             matched = sorted(glob.glob(path))
             if not matched:
                 log(f"[warn] path matched nothing: {path}")

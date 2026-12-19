@@ -210,7 +210,13 @@ def consistency_block(profiles: np.ndarray, lengths: np.ndarray,
 # Run discovery / fold ownership
 # ---------------------------------------------------------------------------
 def discover_runs(runs_root: str, split: str, seeds: Optional[Sequence[int]]) -> Dict[int, str]:
-    """Find the newest run directory for each seed."""
+    """Find the newest run directory for each seed.
+
+    ``runs_root`` may be a local directory or an ``hf://<owner>/<repo>`` spec.
+    """
+    if isinstance(runs_root, str) and runs_root.startswith("hf://"):
+        from crossvoi.core import hf_checkpoint
+        runs_root = str(hf_checkpoint.resolve_runs_root(runs_root))
     runs: Dict[int, str] = {}
     for seed in (seeds if seeds else range(1, 100)):
         cands = sorted(glob.glob(os.path.join(runs_root, f"{split}_cv_seed{seed}_*")))
