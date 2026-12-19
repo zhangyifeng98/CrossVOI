@@ -259,7 +259,10 @@ def summarise(
                 )
 
     summary = pd.DataFrame(summary_rows)
-    agreement = pd.DataFrame(agreement_rows)
+    agreement = pd.DataFrame(
+        agreement_rows,
+        columns=["protein_idx", "name", "seed_a", "seed_b", "pearson_r"],
+    )
     long_frame = pd.DataFrame(long_rows)
     coverage = pd.DataFrame(coverage_rows)
     return summary, agreement, long_frame, coverage, mean_profiles

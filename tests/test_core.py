@@ -237,6 +237,68 @@ def test_library_and_tool_imports():
     assert int(res.stdout.strip()) >= 30
 
 
+def test_single_seed_edge_cases():
+    """Single-seed runs must not crash aggregation or the reproducibility report."""
+    import tempfile
+
+    from crossvoi.probes import attention as attention_probe
+    from crossvoi.probes import reproducibility as repro_probe
+
+    profile = np.array([0.2, 0.3, 0.5], dtype=np.float64)
+    per_protein = {
+        0: {1: {"profile": profile, "length": 3, "name": "P0",
+                "sequence": "ACD", "n_voc": 2}},
+    }
+    summary, agreement, _, _, mean_profiles = attention_probe.summarise(
+        per_protein, min_seeds=1, top_k=(5,)
+    )
+    assert len(summary) == 1 and 0 in mean_profiles
+    assert list(agreement.columns) == [
+        "protein_idx", "name", "seed_a", "seed_b", "pearson_r"
+    ]
+    assert agreement.empty
+
+    payload = {
+        "input_dir": "shards",
+        "n_shards": 1,
+        "n_partial": 0,
+        "n_proteins": 1,
+        "seed_counts": {1: 1},
+        "levels": {
+            "split_half_mean": None,
+            "same_seed_fold_mean": None,
+            "across_seed_mean": None,
+            "null_mean": None,
+        },
+        "split_half_ligands": None,
+        "same_seed_different_fold": None,
+        "across_seed": {
+            "observed": {"n": 0},
+            "null": {"n": 0},
+            "fraction_above_null_p99": None,
+            "windowed": {},
+        },
+        "verdict": "single-seed smoke test",
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "reproducibility.md")
+        repro_probe.write_report(path, payload)
+        text = Path(path).read_text(encoding="utf-8")
+    assert "n/a" in text and "single-seed smoke test" in text
+
+
+def test_toy_demo_script_help():
+    import subprocess
+
+    script = PROJECT_ROOT / "examples/toy/run_demo.py"
+    res = subprocess.run(
+        [sys.executable, str(script), "--help"], cwd=str(PROJECT_ROOT),
+        capture_output=True, text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "extract -> metrics -> report" in res.stdout
+
+
 if __name__ == "__main__":
     for name, fn in sorted(list(globals().items())):
         if name.startswith("test_") and callable(fn):

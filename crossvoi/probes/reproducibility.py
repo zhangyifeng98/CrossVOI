@@ -359,14 +359,20 @@ def write_report(path, payload):
     lines.append("| comparison | what varies | Pearson r (mean) |")
     lines.append("|---|---|---|")
     lv = payload["levels"]
+
+    def _level(value):
+        if value is None or not np.isfinite(value):
+            return "n/a"
+        return f"{value:+.4f}"
+
     lines.append(f"| same checkpoint, split ligand halves | nothing but the ligand subsample | "
-                 f"{lv.get('split_half_mean', float('nan')):+.4f} |")
+                 f"{_level(lv.get('split_half_mean'))} |")
     lines.append(f"| same seed, different fold checkpoint | training rows | "
-                 f"{lv.get('same_seed_fold_mean', float('nan')):+.4f} |")
+                 f"{_level(lv.get('same_seed_fold_mean'))} |")
     lines.append(f"| different seed, different fold | training rows + init | "
-                 f"{lv.get('across_seed_mean', float('nan')):+.4f} |")
+                 f"{_level(lv.get('across_seed_mean'))} |")
     lines.append(f"| position-shuffled null | (no positional signal) | "
-                 f"{lv.get('null_mean', float('nan')):+.4f} |")
+                 f"{_level(lv.get('null_mean'))} |")
     lines.append("")
 
     lines.append("## Split-half reliability (same checkpoint)\n")
