@@ -17,6 +17,8 @@ import pandas as pd
 import torch
 
 from crossvoi.core import schema
+from crossvoi.core.model import ProteinLigandInteractionModel
+from crossvoi.metrics.stats import classification_metrics
 
 DEFAULT_OUT_DIR = "reports/independent_test"
 
@@ -35,8 +37,6 @@ def load_features(feature_path):
 
 
 def build_model(hparams):
-    from models import ProteinLigandInteractionModel
-
     return ProteinLigandInteractionModel(
         protein_embed_dim=int(hparams["protein_embed_dim"]),
         ligand_embed_dim=int(hparams["ligand_embed_dim"]),
@@ -89,7 +89,7 @@ def run(
     command: Optional[str] = None,
 ):
     """Evaluate one CV run on an external dataset and write the reports."""
-    from train import compute_metrics
+    compute_metrics = classification_metrics
 
     run_path = Path(run_dir)
     run_metrics = json.loads((run_path / "metrics.json").read_text(encoding="utf-8"))

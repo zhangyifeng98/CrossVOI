@@ -86,21 +86,21 @@ for _p in (str(_ROOT), str(_ROOT / "tools")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from attention_extraction import (  # noqa: E402
-    build_arch_config,
+from crossvoi.core.adapter import true_length  # noqa: E402,F401
+from crossvoi.core.data import (  # noqa: E402,F401
+    ensure_key,
     load_feature_cache,
+    usable_ligands,
+)
+from crossvoi.core.model import (  # noqa: E402,F401
+    build_arch_config,
+    build_shards,
+    discover_runs,
     load_model,
     load_run_config,
     log,
-    true_length,
 )
-from extract_multi_attention import (  # noqa: E402
-    ProgressBar,
-    build_shards,
-    discover_runs,
-    ensure_key,
-    usable_ligands,
-)
+from crossvoi.core.progress import ProgressBar  # noqa: E402,F401
 from crossvoi.metrics.scales import (  # noqa: E402
     DEFAULT_WINDOWS,
     block_mean,
@@ -420,8 +420,6 @@ def extract_shard(args, model, cache, context, val_proteins, pool, rng, device):
 
 
 def run_extraction(args) -> None:
-    from attention_extraction import load_feature_cache as _lfc  # noqa: F401
-
     cache = load_feature_cache(args.feature_cache)
     context = build_context(args, cache)
     pool = positive_ligand_pool(context)

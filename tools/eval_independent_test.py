@@ -14,8 +14,10 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from models import ProteinLigandInteractionModel  # noqa: E402,F401
-from train import compute_metrics  # noqa: E402,F401
+from crossvoi.core.model import ProteinLigandInteractionModel  # noqa: E402,F401
+from crossvoi.metrics.stats import (  # noqa: E402,F401
+    classification_metrics as compute_metrics,
+)
 
 from crossvoi.report.independent_test import (  # noqa: E402,F401
     DEFAULT_OUT_DIR,

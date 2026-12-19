@@ -16,13 +16,13 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from attention_extraction import (  # noqa: E402
+from crossvoi.core.adapter import true_length  # noqa: E402,F401
+from crossvoi.core.data import load_feature_cache  # noqa: E402,F401
+from crossvoi.core.model import (  # noqa: E402,F401
     build_arch_config,
-    load_feature_cache,
     load_model,
     load_run_config,
     log,
-    true_length,
 )
 from crossvoi.probes.attention_extract import (  # noqa: E402
     ProgressBar,

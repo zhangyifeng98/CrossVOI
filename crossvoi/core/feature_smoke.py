@@ -24,21 +24,9 @@ def configure_env() -> None:
 
 
 def _load_default_extractors():
-    from utils import (
-        protein_to_esm2,
-        protein_to_protbert,
-        protein_to_prott5,
-        smiles_to_chemberta2,
-        smiles_to_morgan_fingerprint,
-    )
+    from crossvoi.core.encoders import load_feature_extractors
 
-    return {
-        "protein_to_prott5": protein_to_prott5,
-        "protein_to_esm2": protein_to_esm2,
-        "protein_to_protbert": protein_to_protbert,
-        "smiles_to_chemberta2": smiles_to_chemberta2,
-        "smiles_to_morgan_fingerprint": smiles_to_morgan_fingerprint,
-    }
+    return load_feature_extractors()
 
 
 def run(

@@ -45,9 +45,9 @@ def load_encoder(model_key: str = "prot_t5"):
     """Load the local ProtT5 encoder on the best available device."""
     from transformers import T5EncoderModel, T5Tokenizer
 
-    import utils
+    from crossvoi.core.encoders import resolve_local_model_dir
 
-    model_dir = str(utils._resolve_local_model_dir(model_key))
+    model_dir = resolve_local_model_dir(model_key)
     tokenizer = T5Tokenizer.from_pretrained(model_dir, local_files_only=True, do_lower_case=False)
     model = T5EncoderModel.from_pretrained(model_dir, local_files_only=True)
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
@@ -56,9 +56,9 @@ def load_encoder(model_key: str = "prot_t5"):
 
 
 def _default_prepare(seq: str) -> str:
-    import utils
+    from crossvoi.core.encoders import prepare_protein_sequence
 
-    return utils._prepare_protein_sequence(seq)
+    return prepare_protein_sequence(seq)
 
 
 def residue_profiles(attentions, attention_mask, n_residues: int) -> np.ndarray:

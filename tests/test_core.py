@@ -93,14 +93,15 @@ def test_adapter_readout_and_batches():
     cache = data.load_feature_cache(str(PROJECT_ROOT / "examples/toy/toy_features.npz"))
     protein_dim = cache["protein"].shape[-1]
     ligand_dim = cache["ligand"].shape[-1]
-    from models import ProteinLigandInteractionModel
+    from crossvoi.core.model import build_model
 
-    model = ProteinLigandInteractionModel(
-        protein_embed_dim=protein_dim, ligand_embed_dim=ligand_dim,
-        hidden_dim=16, protein_self_attn_layers=1, ligand_self_attn_layers=1,
-        cross_attn_layers=1, num_heads=2, fc_hidden_dims=[16], dropout_rate=0.0,
-        max_protein_len=64, max_ligand_len=64,
-    ).eval()
+    arch = {
+        "hidden_dim": 16, "protein_self_attn_layers": 1,
+        "ligand_self_attn_layers": 1, "cross_attn_layers": 1,
+        "num_heads": 2, "fc_hidden_dims": [16], "dropout_rate": 0.0,
+        "max_protein_len": 64, "max_ligand_len": 64,
+    }
+    model = build_model(arch, protein_dim, ligand_dim).eval()
     adapter = A.ModelAdapter(model, hidden_dim=16)
     rows = np.arange(4)
     collected = []
@@ -297,6 +298,46 @@ def test_toy_demo_script_help():
     )
     assert res.returncode == 0, res.stderr
     assert "extract -> metrics -> report" in res.stdout
+
+
+def test_no_legacy_imports_in_library():
+    """Inside ``crossvoi`` only the two bridge modules may touch root modules."""
+    import re
+
+    pattern = re.compile(
+        r"^\s*(?:from|import)\s+"
+        r"(models|utils|train|predict|attention_extraction|"
+        r"extract_multi_attention|data2feature|search_threshold)\b"
+    )
+    allowed = {Path("crossvoi/core/model.py"), Path("crossvoi/core/encoders.py")}
+    offenders = []
+    for path in sorted((PROJECT_ROOT / "crossvoi").rglob("*.py")):
+        rel = path.relative_to(PROJECT_ROOT)
+        if rel in allowed:
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if pattern.match(line):
+                offenders.append(f"{rel}:{lineno}: {line.strip()}")
+    assert not offenders, offenders
+
+
+def test_classification_metrics_matches_train():
+    """The shared metric helper reproduces ``train.compute_metrics`` exactly."""
+    from train import compute_metrics as train_metrics
+
+    labels = np.array([0, 0, 1, 1, 1, 0, 1, 0])
+    probs = np.array([0.1, 0.4, 0.8, 0.6, 0.9, 0.2, 0.55, 0.3])
+    for threshold in (0.5, 0.7):
+        expected = train_metrics(labels, probs, threshold=threshold)
+        actual = stats.classification_metrics(labels, probs, threshold=threshold)
+        assert set(expected) == set(actual)
+        for key in expected:
+            assert abs(expected[key] - actual[key]) < 1e-12, (key, expected, actual)
+    single = stats.classification_metrics(np.array([1, 1, 1]),
+                                          np.array([0.2, 0.6, 0.9]))
+    single_ref = train_metrics(np.array([1, 1, 1]), np.array([0.2, 0.6, 0.9]))
+    assert single["roc_auc"] == single_ref["roc_auc"] == 0.0
+    assert single["pr_auc"] == single_ref["pr_auc"] == 0.0
 
 
 if __name__ == "__main__":

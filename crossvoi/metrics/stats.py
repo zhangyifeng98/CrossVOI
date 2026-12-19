@@ -109,3 +109,33 @@ def auc_of(y: np.ndarray, score: np.ndarray) -> float:
     if keep.sum() < 2 or y[keep].min() == y[keep].max():
         return float("nan")
     return float(roc_auc_score(y[keep], score[keep]))
+
+
+def classification_metrics(labels, probs,
+                           threshold: float = 0.5) -> Dict[str, float]:
+    """Binary classification metrics, same definitions as ``train.compute_metrics``.
+
+    Thresholded metrics use ``probs >= threshold``; the two AUCs are ``0.0``
+    when only one class is present (matching the training pipeline).
+    """
+    from sklearn.metrics import (
+        accuracy_score,
+        average_precision_score,
+        f1_score,
+        precision_score,
+        recall_score,
+        roc_auc_score,
+    )
+
+    labels = np.asarray(labels)
+    probs = np.asarray(probs)
+    pred_bin = (probs >= float(threshold)).astype(int)
+    two_classes = len(np.unique(labels)) > 1
+    return {
+        "accuracy": float(accuracy_score(labels, pred_bin)),
+        "precision": float(precision_score(labels, pred_bin, zero_division=0)),
+        "recall": float(recall_score(labels, pred_bin, zero_division=0)),
+        "f1": float(f1_score(labels, pred_bin, zero_division=0)),
+        "roc_auc": float(roc_auc_score(labels, probs)) if two_classes else 0.0,
+        "pr_auc": float(average_precision_score(labels, probs)) if two_classes else 0.0,
+    }

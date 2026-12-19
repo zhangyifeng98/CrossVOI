@@ -230,7 +230,7 @@ def infer_model_hparams(run_dir: Path, metrics: Dict[str, object]) -> Dict[str, 
 
 def validate_checkpoint(checkpoint_path: Path, hparams: Dict[str, object]) -> None:
     """Instantiate the model and verify the checkpoint loads exactly."""
-    from models import ProteinLigandInteractionModel
+    from crossvoi.core.model import ProteinLigandInteractionModel
 
     model = ProteinLigandInteractionModel(
         protein_embed_dim=int(hparams["protein_embed_dim"]),

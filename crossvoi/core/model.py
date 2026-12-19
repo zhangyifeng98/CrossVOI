@@ -18,6 +18,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import torch
 
+# Single bridge to the root-level ``models.py``; the rest of ``crossvoi``
+# imports the model class and helpers from this module.
 from models import ProteinLigandInteractionModel
 
 # Hyperparameters that define the model architecture. They are read from the
@@ -181,10 +183,9 @@ def resolve_device(gpu: Optional[int] = None, device_arg: Optional[str] = None,
 # ---------------------------------------------------------------------------
 # Model loading
 # ---------------------------------------------------------------------------
-def load_model(checkpoint_path: Path, arch: Dict[str, object],
-               protein_dim: int, ligand_dim: int, device: torch.device):
-    """Instantiate the model and load the checkpoint weights."""
-    model = ProteinLigandInteractionModel(
+def build_model(arch: Dict[str, object], protein_dim: int, ligand_dim: int):
+    """Instantiate the reference model from an architecture dict."""
+    return ProteinLigandInteractionModel(
         protein_embed_dim=protein_dim,
         ligand_embed_dim=ligand_dim,
         hidden_dim=int(arch["hidden_dim"]),
@@ -197,6 +198,12 @@ def load_model(checkpoint_path: Path, arch: Dict[str, object],
         max_protein_len=int(arch["max_protein_len"]),
         max_ligand_len=int(arch["max_ligand_len"]),
     )
+
+
+def load_model(checkpoint_path: Path, arch: Dict[str, object],
+               protein_dim: int, ligand_dim: int, device: torch.device):
+    """Instantiate the model and load the checkpoint weights."""
+    model = build_model(arch, protein_dim, ligand_dim)
 
     state = torch.load(checkpoint_path, map_location="cpu")
     # Support both a raw state_dict and a wrapped checkpoint.

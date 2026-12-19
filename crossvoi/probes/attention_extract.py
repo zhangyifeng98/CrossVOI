@@ -20,19 +20,22 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import torch
 
-from attention_extraction import (  # noqa: E402
-    build_arch_config,
+from crossvoi.core.adapter import true_length  # noqa: E402,F401
+from crossvoi.core.data import (  # noqa: E402,F401
     build_display_labels,
     collect_unique_sequences,
     load_feature_cache,
+    usable_ligands,
+)
+from crossvoi.core.model import (  # noqa: E402,F401
+    build_arch_config,
+    build_model,
+    build_shards,
+    discover_runs,
     load_model,
     load_run_config,
     log,
-    true_length,
 )
-from models import ProteinLigandInteractionModel  # noqa: E402
-from crossvoi.core.data import usable_ligands  # noqa: E402,F401
-from crossvoi.core.model import build_shards, discover_runs  # noqa: E402,F401
 from crossvoi.core.progress import ProgressBar, fmt_duration  # noqa: E402,F401
 from crossvoi.core.schema import build_manifest, write_manifest  # noqa: E402
 
@@ -654,18 +657,10 @@ def run_shard(args, shard_name: str, info, cache, context) -> Optional[Path]:
     checkpoint = info["run_dir"] / f"fold_{info['fold']}.pt"
     if args.random_init is not None and args.random_init >= 0:
         torch.manual_seed(int(args.random_init) + int(info["fold"]))
-        model = ProteinLigandInteractionModel(
-            protein_embed_dim=ensure_key(cache, "protein").shape[2],
-            ligand_embed_dim=ensure_key(cache, "ligand").shape[2],
-            hidden_dim=int(arch["hidden_dim"]),
-            protein_self_attn_layers=int(arch["protein_self_attn_layers"]),
-            ligand_self_attn_layers=int(arch["ligand_self_attn_layers"]),
-            cross_attn_layers=int(arch["cross_attn_layers"]),
-            num_heads=int(arch["num_heads"]),
-            fc_hidden_dims=arch["fc_hidden_dims"],
-            dropout_rate=float(arch["dropout_rate"]),
-            max_protein_len=int(arch["max_protein_len"]),
-            max_ligand_len=int(arch["max_ligand_len"]),
+        model = build_model(
+            arch,
+            ensure_key(cache, "protein").shape[2],
+            ensure_key(cache, "ligand").shape[2],
         ).to(device)
         model.eval()
         log(

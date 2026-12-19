@@ -15,17 +15,19 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from attention_extraction import (  # noqa: E402,F401
-    build_arch_config,
+from crossvoi.core.adapter import true_length  # noqa: E402,F401
+from crossvoi.core.data import (  # noqa: E402,F401
     build_display_labels,
     collect_unique_sequences,
     load_feature_cache,
+)
+from crossvoi.core.model import (  # noqa: E402,F401
+    ProteinLigandInteractionModel,
+    build_arch_config,
     load_model,
     load_run_config,
     log,
-    true_length,
 )
-from models import ProteinLigandInteractionModel  # noqa: E402,F401
 
 from crossvoi.probes.attention_extract import (  # noqa: E402,F401
     ALL_KINDS,
