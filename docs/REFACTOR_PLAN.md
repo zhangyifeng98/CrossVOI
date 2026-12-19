@@ -234,6 +234,8 @@ project/
 - `crossvoi/probes/discriminative.py` + `tools/discriminative_rank.py`；`crossvoi/probes/info_theory.py` + `tools/info_theory_probe.py`（非核心探针，保留旧 summary 文件 + 新增 `run_meta.json`）。
 - `crossvoi/probes/occlusion.py` + `tools/occlusion_attribution.py`：接入 `occlusion_profile` schema；保留 `effect_size_summary.json` 兼容输出。
 - `crossvoi/probes/occlusion_region.py` + `tools/occlusion_region_profile.py`（只读区域级一致性；`region_summary.json` / npz / png 与 golden 一致）。
+- `crossvoi/metrics/scales.py`：从 `regional_statistics` 上提共享的窗口/零假设函数（`block_mean`、`pearson`、`rankdata`、`spearman`、`circular_shift`、`summarize_scan`、`DEFAULT_WINDOWS`）；`tools/regional_statistics.py` 改为从该模块 re-export（`--selftest` 仍通过）。
+- `crossvoi/probes/convergence.py` + `tools/cross_metric_convergence.py`：注意力 ↔ 遮挡跨指标收敛（`summary.json` / `tables.md` / `REPORT.md` / `convergence_curve.png` 与 golden 一致，`--report_only` 与 `--dump_pairs` 分支均核对；新增 `run_meta.json`）。
 - `tools/_instr_common.py` 已退役（无剩余 import；旧文件可从 git 历史恢复）。
 
 待迁移：§3.2 其余工具（注意力提取/可靠性、区域与行为探针、评估/报告/导出等）。
