@@ -26,7 +26,7 @@ import pandas as pd
 import torch
 
 from crossvoi.core import schema
-from crossvoi.core.adapter import Capture, batch_slices, pool, pool_np
+from crossvoi.core.adapter import Capture, batch_slices, get_batch, pool, pool_np
 from crossvoi.core.artifacts import write_json
 from crossvoi.core.data import ensure_key, load_feature_cache, load_labels
 from crossvoi.core.model import (
@@ -109,20 +109,6 @@ class _Progress:
 # ---------------------------------------------------------------------------
 # Shard processing
 # ---------------------------------------------------------------------------
-def _get_batch(cache: Dict[str, object], rows: np.ndarray, device: torch.device):
-    pind = ensure_key(cache, "protein_indices")[rows]
-    lind = ensure_key(cache, "ligand_indices")[rows]
-    proteins = ensure_key(cache, "protein")
-    ligands = ensure_key(cache, "ligand")
-    pmask = ensure_key(cache, "protein_mask")
-    lmask = ensure_key(cache, "ligand_mask")
-    P = torch.as_tensor(np.asarray(proteins[pind], dtype=np.float32), device=device)
-    L = torch.as_tensor(np.asarray(ligands[lind], dtype=np.float32), device=device)
-    pm = torch.as_tensor(np.asarray(pmask[pind], dtype=bool), device=device)
-    lm = torch.as_tensor(np.asarray(lmask[lind], dtype=bool), device=device)
-    return P, L, pm, lm
-
-
 def run_shard(shard: dict, args, cache, device, labels: np.ndarray) -> List[dict]:
     seed = int(shard["seed"])
     fold = int(shard["fold"])
@@ -149,7 +135,7 @@ def run_shard(shard: dict, args, cache, device, labels: np.ndarray) -> List[dict
                     interval=max(len(val_rows) // 5, 64))
     try:
         for rows in batch_slices(val_rows, args.batch_size):
-            P, L, pm, lm = _get_batch(cache, rows, device)
+            P, L, pm, lm = get_batch(cache, rows, device)
             cap.clear()
             combined_box.clear()
             with torch.no_grad():
