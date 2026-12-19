@@ -7,6 +7,7 @@ h5py>=3.8
 
 # Deep learning (install the build matching your CUDA version)
 torch>=2.0
+tensorboard>=2.10
 
 # Pretrained encoders (ProtT5 / ESM-2 / ProtBERT / ChemBERTa-2)
 transformers>=4.30
