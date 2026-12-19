@@ -16,6 +16,7 @@ from typing import Dict, Iterator, List, Optional, Tuple
 import numpy as np
 import torch
 
+from crossvoi.core.data import ensure_key
 from crossvoi.core.model import build_arch_config, load_model, load_run_config
 
 # Attention streams exposed by ``ProteinLigandInteractionModel``.
@@ -58,6 +59,26 @@ def batch_slices(rows: np.ndarray, batch_size: int) -> Iterator[np.ndarray]:
     """Yield consecutive row-index slices of length ``batch_size``."""
     for start in range(0, len(rows), batch_size):
         yield rows[start:start + batch_size]
+
+
+def get_batch(cache: Dict[str, object], rows: np.ndarray, device: torch.device):
+    """Assemble one batch ``(P, L, protein_mask, ligand_mask)`` on ``device``.
+
+    ``rows`` are global row indices; protein/ligand features are looked up via
+    ``*_indices`` deduplication tables. All four tensors are returned on
+    ``device``.
+    """
+    pind = ensure_key(cache, "protein_indices")[rows]
+    lind = ensure_key(cache, "ligand_indices")[rows]
+    proteins = ensure_key(cache, "protein")
+    ligands = ensure_key(cache, "ligand")
+    pmask = ensure_key(cache, "protein_mask")
+    lmask = ensure_key(cache, "ligand_mask")
+    P = torch.as_tensor(np.asarray(proteins[pind], dtype=np.float32), device=device)
+    L = torch.as_tensor(np.asarray(ligands[lind], dtype=np.float32), device=device)
+    pm = torch.as_tensor(np.asarray(pmask[pind], dtype=bool), device=device)
+    lm = torch.as_tensor(np.asarray(lmask[lind], dtype=bool), device=device)
+    return P, L, pm, lm
 
 
 # ---------------------------------------------------------------------------
